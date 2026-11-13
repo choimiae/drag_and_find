@@ -1,4 +1,3 @@
-import type { LookupCache } from './cache';
 import { needsEnglishContext, pickSense } from './sense';
 import type { LookupProvider, LookupResult } from './types';
 
@@ -6,25 +5,15 @@ export type LookupService = (query: string, context?: string) => Promise<LookupR
 export type EnglishContextLoader = (titles: string[]) => Promise<Record<string, string>>;
 
 /**
- * 출처별 결과는 캐시할 수 있지만 문맥에 따른 뜻 선택은 매번 브라우저에서 계산한다.
+ * 문맥에 따른 뜻 선택은 매번 브라우저에서 계산한다.
  * 선택한 단어 외의 주변 문장은 Worker로 전달하지 않는다.
  */
 export function createLookupService(
   provider: LookupProvider,
-  cache?: LookupCache,
   loadEnglish?: EnglishContextLoader,
 ): LookupService {
-  return async (query, context) => {
-    if (!cache)
-      return suggestWithOptionalEnglish(await provider.lookup(query), query, context, loadEnglish);
-    const key = query.toLowerCase();
-    const cached = await cache.get(key).catch(() => undefined);
-    const result = cached ?? (await provider.lookup(query));
-    if (!cached && isWorthCaching(result)) {
-      await cache.set(key, result).catch(() => undefined);
-    }
-    return suggestWithOptionalEnglish(result, query, context, loadEnglish);
-  };
+  return async (query, context) =>
+    suggestWithOptionalEnglish(await provider.lookup(query), query, context, loadEnglish);
 }
 
 async function suggestWithOptionalEnglish(
@@ -68,10 +57,6 @@ async function suggestWithOptionalEnglish(
   } catch {
     return initial;
   }
-}
-
-function isWorthCaching(result: LookupResult): boolean {
-  return !(result.status === 'found' && result.isDisambiguation && !result.disambiguation);
 }
 
 function withSuggestion(

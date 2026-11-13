@@ -16,11 +16,7 @@ import {
 export default defineBackground(() => {
   const workerUrl = import.meta.env.WXT_LOOKUP_API_URL ?? '';
   const lookup = createFallbackLookupService(
-    createLookupService(
-      createWorkerProvider(workerUrl),
-      undefined,
-      createEnglishContextClient(workerUrl),
-    ),
+    createLookupService(createWorkerProvider(workerUrl), createEnglishContextClient(workerUrl)),
     createLookupService(createBrowserWikipediaProvider()),
   );
   const analytics = createAnalyticsClient({

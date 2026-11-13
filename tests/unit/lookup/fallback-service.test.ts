@@ -28,7 +28,6 @@ describe('createFallbackLookupService', () => {
     const loadEnglishFromWorker = vi.fn(async () => ({ 관리: 'Application resource management' }));
     const workerLookup = createLookupService(
       { lookup: async () => ({ status: 'network_error' }) },
-      undefined,
       loadEnglishFromWorker,
     );
     const wikipediaLookup = createLookupService({ lookup: async () => management });
