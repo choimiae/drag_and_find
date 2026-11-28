@@ -250,7 +250,7 @@ try {
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   await page.addStyleTag({
     content:
-      'body{min-height:100vh;box-sizing:border-box;display:flex;align-items:center;justify-content:center}main{zoom:1.7;width:440px}',
+      'body{min-height:100vh;box-sizing:border-box;display:flex;align-items:center;justify-content:center}main{zoom:1.55;width:440px}',
   });
   await page.locator('#shortcut').waitFor();
   // 스위치 이동 애니메이션이 끝난 뒤에 찍는다.

@@ -8,15 +8,15 @@ export function createContextLookupHandler(deps: ContextLookupDeps) {
     if (tabId === undefined) return;
     const check = checkSelection(selection);
     if (check.kind === 'empty') return;
-    // 패널 열기는 우클릭이라는 사용자 동작 안에서 바로 호출해야 한다.
-    const opening = deps.openPanel(tabId);
     const saved =
       check.kind === 'ok'
         ? check.query
         : Array.from(normalizeQuery(selection))
             .slice(0, MAX_QUERY_LENGTH + 1)
             .join('');
-    await Promise.all([opening, deps.saveSelection(tabId, saved)]);
+    // 패널이 시작할 때 새 선택을 읽을 수 있도록 저장을 요청하고, 기다리기 전에 패널을 연다.
+    const saving = deps.saveSelection(tabId, saved);
+    await Promise.all([saving, deps.openPanel(tabId)]);
   };
 }
 import { checkSelection, normalizeQuery, MAX_QUERY_LENGTH } from './selection';

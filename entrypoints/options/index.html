@@ -200,6 +200,10 @@
       button:focus-visible {
         border-color: var(--accent);
       }
+      button:disabled {
+        cursor: default;
+        opacity: 0.6;
+      }
     </style>
   </head>
   <body>
@@ -253,6 +257,28 @@
       <section>
         <span class="label">단축키</span>
         <kbd id="shortcut"></kbd><button id="change-shortcut" type="button">단축키 바꾸기</button>
+      </section>
+      <section>
+        <div class="switch-row">
+          <div>
+            <label class="label" for="game-enabled">초성 미션과 단어 수집</label>
+            <p class="hint" id="game-hint">
+              웹에서 찾은 단어나 글자를 모아요. 드래그 아이콘을 숨기면 고르기 버튼도 함께
+              숨겨집니다.
+            </p>
+          </div>
+          <input
+            id="game-enabled"
+            class="switch"
+            type="checkbox"
+            role="switch"
+            aria-describedby="game-hint"
+          />
+        </div>
+        <p class="hint">미션을 꺼도 수집 기록은 이 브라우저에 남습니다.</p>
+        <button id="open-game-panel" type="button" disabled>미션 패널 열기</button>
+        <button id="reset-game" type="button">수집 기록 초기화</button>
+        <p id="game-options-status" class="hint" role="status"></p>
       </section>
     </main>
     <script type="module" src="./main.ts"></script>

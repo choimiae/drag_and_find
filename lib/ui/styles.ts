@@ -69,6 +69,20 @@ export const OVERLAY_CSS = `
 }
 .icon:hover { transform: scale(1.08); }
 .icon:focus-visible { outline: 2px solid var(--dnf-accent); outline-offset: 2px; }
+.selection-actions { position: absolute; display: flex; align-items: center; gap: 5px; width: max-content; }
+.selection-actions .icon { position: static; flex: none; }
+.collection-action {
+  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px;
+  border: 1px solid var(--dnf-accent-line); border-radius: 14px; white-space: nowrap;
+  background: var(--dnf-accent-soft); color: var(--dnf-tag-text); font-family: inherit;
+  font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; box-shadow: var(--dnf-shadow);
+}
+.collection-action:focus-visible { outline: 2px solid var(--dnf-accent); outline-offset: 2px; }
+.collection-action-status:not(:empty) {
+  position: absolute; top: 32px; left: 0; width: max-content; max-width: 180px;
+  padding: 6px; background: var(--dnf-surface); color: var(--dnf-text);
+  border: 1px solid var(--dnf-border); border-radius: 6px; font-size: 12px;
+}
 .card {
   position: absolute;
   box-sizing: border-box;
@@ -118,6 +132,7 @@ export const OVERLAY_CSS = `
 .card-back { padding: 3px 0; border: 0; background: none; color: var(--dnf-accent); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
 .card-back:hover, .card-back:focus-visible { text-decoration: underline; }
 .card-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 15px 12px; }
+.card-collection-status { margin: 4px 0; color: var(--dnf-tag-text); font-size: 12px; font-weight: 700; }
 .card-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 92px; gap: 5px; }
 .card-loading-dots { display: flex; align-items: center; justify-content: center; gap: 5px; height: 24px; }
 .card-loading-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dnf-accent); animation: dnf-loading-bounce 1.2s ease-in-out infinite; }

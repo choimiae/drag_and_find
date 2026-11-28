@@ -24,6 +24,7 @@ export interface CardHandlers {
   onSelectMeaning(title: string): void;
   onBackToMeanings?(): void;
   onLookup(query: string): void;
+  collection?: { word: string; dictionaryUrl: string | null };
 }
 
 interface ElementOptions {
@@ -57,6 +58,21 @@ export function renderCard(
     body.append(
       element(doc, 'strong', { className: 'card-detail-title', role: 'title', text: title }),
     );
+  }
+  if (handlers.collection?.word === query) {
+    const status = element(doc, 'p', { className: 'card-collection-status', text: '수집 완료' });
+    body.append(status);
+    const dictionaryUrl = handlers.collection.dictionaryUrl;
+    if (
+      dictionaryUrl &&
+      /^https:\/\/krdict\.korean\.go\.kr\/kor\/dicSearch\/SearchView\?ParaWordNo=\d+$/u.test(
+        dictionaryUrl,
+      )
+    ) {
+      body.append(
+        externalLink(doc, dictionaryUrl, '사전에서 뜻 보기 ↗', 'dictionary-link', 'card-back'),
+      );
+    }
   }
   body.append(...bodyContent(doc, state, handlers));
   const sourceResult =

@@ -13,6 +13,9 @@ export interface OptionsPageDeps {
   area: KeyValueArea;
   getShortcut(): Promise<string | undefined>;
   openShortcutSettings(): Promise<void>;
+  openGamePanel(): Promise<void>;
+  resetGame(): Promise<boolean>;
+  confirmReset(): boolean;
 }
 
 /** 설정 화면의 카드 테마, 아이콘 켜기·끄기, 단축키 안내를 연결한다. */
@@ -24,20 +27,42 @@ export async function initOptionsPage(doc: Document, deps: OptionsPageDeps): Pro
   );
   const shortcutLabel = requireElement<HTMLElement>(doc, '#shortcut');
   const shortcutButton = requireElement<HTMLButtonElement>(doc, '#change-shortcut');
+  const gameToggle = requireElement<HTMLInputElement>(doc, '#game-enabled');
+  const gamePanelButton = requireElement<HTMLButtonElement>(doc, '#open-game-panel');
+  const gameResetButton = requireElement<HTMLButtonElement>(doc, '#reset-game');
+  const gameStatus = requireElement<HTMLElement>(doc, '#game-options-status');
 
   const session = createSettingsSession(deps.area, (settings) => {
     checkbox.checked = settings.showIcon;
+    gameToggle.checked = settings.gameEnabled;
+    gamePanelButton.disabled = !settings.gameEnabled;
     for (const input of themeInputs) input.checked = input.value === settings.theme;
   });
 
   // 불러오기가 늦거나 실패해도 조작은 되도록, 리스너는 await 전에 붙인다.
   checkbox.addEventListener('change', () => session.update({ showIcon: checkbox.checked }));
+  gameToggle.addEventListener('change', () => session.update({ gameEnabled: gameToggle.checked }));
   for (const input of themeInputs) {
     input.addEventListener('change', () => {
       if (input.checked && isThemeSetting(input.value)) session.update({ theme: input.value });
     });
   }
   shortcutButton.addEventListener('click', () => void deps.openShortcutSettings());
+  gamePanelButton.addEventListener('click', () => {
+    gameStatus.textContent = '';
+    void deps.openGamePanel().catch(() => {
+      gameStatus.textContent = '사이드 패널을 열지 못했어요.';
+    });
+  });
+  gameResetButton.addEventListener('click', async () => {
+    if (!deps.confirmReset()) return;
+    gameResetButton.disabled = true;
+    const reset = await deps.resetGame().catch(() => false);
+    gameStatus.textContent = reset
+      ? '수집 기록을 초기화했어요.'
+      : '초기화하지 못했어요. 다시 시도해 주세요.';
+    gameResetButton.disabled = false;
+  });
 
   try {
     session.applyLoaded(await loadSettings(deps.area));
@@ -89,6 +114,7 @@ function createSettingsSession(
         saveSettings(area, snapshot).then(
           () => {
             saved = snapshot;
+            if (sequence === requested) render(desired);
           },
           () => {
             // 더 새로운 저장이 대기 중이면 그쪽이 모든 필드를 담고 있으므로 되돌리지 않는다.

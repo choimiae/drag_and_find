@@ -27,7 +27,7 @@ export interface CardScroll {
 }
 
 export interface Overlay {
-  showIcon(anchor: DocumentRect, onActivate: () => void): void;
+  showIcon(anchor: DocumentRect, onActivate: () => void, onCollect?: () => Promise<boolean>): void;
   hideIcon(): void;
   showCard(anchor: DocumentRect, query: string, state: CardState, handlers: CardHandlers): void;
   readCardScroll(): CardScroll;
@@ -108,7 +108,7 @@ export function createOverlay(doc: Document, win: Window): Overlay {
   };
 
   return {
-    showIcon(anchor, onActivate) {
+    showIcon(anchor, onActivate, onCollect) {
       mount();
       icon?.remove();
       const button = doc.createElement('button');
@@ -119,9 +119,39 @@ export function createOverlay(doc: Document, win: Window): Overlay {
       button.append(magnifierIcon(doc));
       button.addEventListener('click', onActivate);
       const position = computeIconPosition(toViewportRect(anchor), viewport());
-      place(button, position.top, position.left);
-      shadow.append(button);
-      icon = button;
+      if (!onCollect) {
+        place(button, position.top, position.left);
+        shadow.append(button);
+        icon = button;
+        return;
+      }
+      const actions = doc.createElement('div');
+      actions.className = 'selection-actions';
+      const collect = doc.createElement('button');
+      collect.type = 'button';
+      collect.className = 'collection-action';
+      collect.title = '모을 단어나 글자 고르기';
+      collect.append(panelIcon(doc), '고르기');
+      const status = doc.createElement('span');
+      status.className = 'collection-action-status';
+      status.setAttribute('role', 'status');
+      collect.addEventListener('click', async () => {
+        collect.disabled = true;
+        status.textContent = '';
+        try {
+          if (await onCollect()) return;
+        } catch {
+          // Keep the same selection available to retry.
+        }
+        collect.disabled = false;
+        status.textContent = '패널을 열지 못했어요. 다시 시도해 주세요.';
+      });
+      actions.append(button, collect, status);
+      shadow.append(actions);
+      const view = viewport();
+      const rightLimit = view.scrollX + view.width - VIEWPORT_MARGIN - actions.offsetWidth;
+      place(actions, position.top, Math.max(view.scrollX, Math.min(position.left, rightLimit)));
+      icon = actions;
     },
     hideIcon() {
       icon?.remove();
@@ -174,6 +204,25 @@ export function createOverlay(doc: Document, win: Window): Overlay {
 }
 
 /** 흰 돋보기 선 아이콘. 이모지는 운영체제마다 모양이 달라 SVG로 그린다. */
+function panelIcon(doc: Document): SVGSVGElement {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  setAttributes(svg, {
+    width: '14',
+    height: '14',
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    'aria-hidden': 'true',
+  });
+  const path = doc.createElementNS(SVG_NS, 'path');
+  setAttributes(path, {
+    d: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm10 0v14',
+    stroke: 'currentColor',
+    'stroke-width': '1.7',
+  });
+  svg.append(path);
+  return svg;
+}
+
 function magnifierIcon(doc: Document): SVGSVGElement {
   const svg = doc.createElementNS(SVG_NS, 'svg');
   setAttributes(svg, {

@@ -8,6 +8,7 @@ function deps(overrides: Partial<SettingsWatchDeps> = {}) {
     loadSettings: vi.fn<SettingsWatchDeps['loadSettings']>(async () => ({
       showIcon: true,
       theme: 'light',
+      gameEnabled: false,
     })),
     onSettingsChanged: vi.fn<SettingsWatchDeps['onSettingsChanged']>((l) => {
       listener = l;
@@ -27,6 +28,7 @@ describe('watchSettings', () => {
     expect(d.applySettings).toHaveBeenCalledWith({
       showIcon: true,
       theme: 'light',
+      gameEnabled: false,
     });
   });
 
@@ -34,11 +36,12 @@ describe('watchSettings', () => {
     const d = deps();
     await watchSettings(d);
 
-    d.change({ showIcon: true, theme: 'dark', searchEngine: 'naver' });
+    d.change({ showIcon: true, theme: 'dark', gameEnabled: false, searchEngine: 'naver' });
 
     expect(d.applySettings).toHaveBeenLastCalledWith({
       showIcon: true,
       theme: 'dark',
+      gameEnabled: false,
     });
   });
 
@@ -46,11 +49,12 @@ describe('watchSettings', () => {
     const d = deps();
     await watchSettings(d);
 
-    d.change({ showIcon: true, theme: 'auto', searchEngine: 'google' });
+    d.change({ showIcon: true, theme: 'auto', gameEnabled: false, searchEngine: 'google' });
 
     expect(vi.mocked(d.applySettings).mock.lastCall?.[0]).toEqual({
       showIcon: true,
       theme: 'auto',
+      gameEnabled: false,
     });
   });
 

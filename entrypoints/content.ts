@@ -14,11 +14,22 @@ export default defineContentScript({
   main() {
     installAdminUsageControl(window, browser.storage.local);
     const overlay = createOverlay(document, window);
+    let gameEnabled = false;
     const controller = createController({
       win: window,
       overlay,
       requestLookup: createLookupClient((message) => browser.runtime.sendMessage(message)),
       isIconEnabled: async () => (await loadSettings(browser.storage.local)).showIcon,
+      isGameEnabled: () => gameEnabled,
+      openGamePanel: async (text) => {
+        try {
+          return (
+            (await browser.runtime.sendMessage({ type: 'game:open-selection', text })) === true
+          );
+        } catch {
+          return false;
+        }
+      },
     });
 
     void watchSettings({
@@ -29,6 +40,8 @@ export default defineContentScript({
           if (areaName === 'local' && change) listener(change.newValue);
         }),
       applySettings: (settings) => {
+        if (gameEnabled && (!settings.gameEnabled || !settings.showIcon)) overlay.hideIcon();
+        gameEnabled = settings.gameEnabled;
         overlay.setTheme(settings.theme);
       },
     });

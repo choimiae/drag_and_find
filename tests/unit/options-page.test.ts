@@ -10,6 +10,10 @@ const MARKUP = `
     <input type="radio" name="theme" value="dark" id="theme-dark" />
   </fieldset>
   <input id="show-icon" type="checkbox" role="switch" />
+  <input id="game-enabled" type="checkbox" />
+  <button id="open-game-panel"></button>
+  <button id="reset-game"></button>
+  <p id="game-options-status"></p>
   <span id="shortcut"></span>
   <button id="change-shortcut" type="button"></button>`;
 
@@ -18,6 +22,9 @@ function deps(overrides: Partial<OptionsPageDeps> = {}): OptionsPageDeps {
     area: memoryArea(),
     getShortcut: async () => '⌥⇧F',
     openShortcutSettings: vi.fn(async () => undefined),
+    openGamePanel: vi.fn(async () => undefined),
+    resetGame: vi.fn(async () => true),
+    confirmReset: () => false,
     ...overrides,
   };
 }
@@ -30,9 +37,28 @@ beforeEach(() => {
 });
 
 describe('initOptionsPage', () => {
+  it('미션은 직접 켜고, 수집 기록 초기화는 확인한 경우에만 요청한다', async () => {
+    const toggle = document.getElementById('game-enabled') as HTMLInputElement;
+    const open = document.getElementById('open-game-panel') as HTMLButtonElement;
+    let confirmed = false;
+    const d = deps({ confirmReset: () => confirmed });
+    await initOptionsPage(document, d);
+    expect(toggle.checked).toBe(false);
+    expect(open.disabled).toBe(true);
+    toggle.click();
+    await flush();
+    expect((await loadSettings(d.area)).gameEnabled).toBe(true);
+    open.click();
+    expect(d.openGamePanel).toHaveBeenCalledOnce();
+    document.getElementById('reset-game')?.click();
+    expect(d.resetGame).not.toHaveBeenCalled();
+    confirmed = true;
+    document.getElementById('reset-game')?.click();
+    expect(d.resetGame).toHaveBeenCalledOnce();
+  });
   it('shows the stored icon setting', async () => {
     const area = memoryArea();
-    await saveSettings(area, { showIcon: false, theme: 'auto' });
+    await saveSettings(area, { showIcon: false, theme: 'auto', gameEnabled: false });
 
     await initOptionsPage(document, deps({ area }));
 
@@ -50,6 +76,7 @@ describe('initOptionsPage', () => {
     expect(await loadSettings(area)).toEqual({
       showIcon: false,
       theme: 'auto',
+      gameEnabled: false,
     });
   });
 
@@ -107,6 +134,7 @@ describe('initOptionsPage', () => {
     expect(await loadSettings(stored)).toEqual({
       showIcon: false,
       theme: 'auto',
+      gameEnabled: false,
     });
   });
 
@@ -141,6 +169,7 @@ describe('initOptionsPage', () => {
     expect(await loadSettings(area)).toEqual({
       showIcon: true,
       theme: 'auto',
+      gameEnabled: false,
     });
   });
 
@@ -166,7 +195,7 @@ describe('theme', () => {
 
   it('shows the stored theme', async () => {
     const area = memoryArea();
-    await saveSettings(area, { showIcon: true, theme: 'dark' });
+    await saveSettings(area, { showIcon: true, theme: 'dark', gameEnabled: false });
 
     await initOptionsPage(document, deps({ area }));
 
@@ -175,7 +204,7 @@ describe('theme', () => {
 
   it('saves the chosen theme and keeps the icon setting', async () => {
     const area = memoryArea();
-    await saveSettings(area, { showIcon: false, theme: 'auto' });
+    await saveSettings(area, { showIcon: false, theme: 'auto', gameEnabled: false });
     await initOptionsPage(document, deps({ area }));
 
     choose('light');
@@ -184,12 +213,13 @@ describe('theme', () => {
     expect(await loadSettings(area)).toEqual({
       showIcon: false,
       theme: 'light',
+      gameEnabled: false,
     });
   });
 
   it('puts the previous theme back when saving fails', async () => {
     const area = memoryArea();
-    await saveSettings(area, { showIcon: true, theme: 'light' });
+    await saveSettings(area, { showIcon: true, theme: 'light', gameEnabled: false });
     const failing = { ...area, set: async () => Promise.reject(new Error('quota')) };
     await initOptionsPage(document, deps({ area: failing }));
 
@@ -209,14 +239,18 @@ describe('theme', () => {
 
 it('검색 사이트 설정 없이 이전 저장값을 읽고 아이콘 변경을 저장한다', async () => {
   const area = memoryArea();
-  await area.set({ settings: { showIcon: true, theme: 'dark', searchEngine: 'google' } });
+  await area.set({
+    settings: { showIcon: true, theme: 'dark', gameEnabled: false, searchEngine: 'google' },
+  });
 
   await initOptionsPage(document, deps({ area }));
   checkbox().checked = false;
   checkbox().dispatchEvent(new Event('change'));
   await flush();
 
-  expect(await area.get('settings')).toEqual({ settings: { showIcon: false, theme: 'dark' } });
+  expect(await area.get('settings')).toEqual({
+    settings: { showIcon: false, theme: 'dark', gameEnabled: false },
+  });
 });
 
 it('exposes the icon toggle as a switch', async () => {
@@ -247,6 +281,7 @@ describe('overlapping changes', () => {
     expect(await loadSettings(area)).toEqual({
       showIcon: false,
       theme: 'dark',
+      gameEnabled: false,
     });
   });
 
@@ -272,12 +307,13 @@ describe('overlapping changes', () => {
     expect(await loadSettings(stored)).toEqual({
       showIcon: false,
       theme: 'dark',
+      gameEnabled: false,
     });
   });
 
   it('keeps a change made before loading finishes', async () => {
     const stored = memoryArea();
-    await saveSettings(stored, { showIcon: true, theme: 'light' });
+    await saveSettings(stored, { showIcon: true, theme: 'light', gameEnabled: false });
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -300,6 +336,7 @@ describe('overlapping changes', () => {
     expect(await loadSettings(stored)).toEqual({
       showIcon: false,
       theme: 'auto',
+      gameEnabled: false,
     });
   });
 });

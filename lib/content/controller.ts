@@ -10,6 +10,8 @@ export interface ControllerDeps {
   overlay: Overlay;
   requestLookup(query: string, context?: string): Promise<LookupResult>;
   isIconEnabled(): Promise<boolean>;
+  isGameEnabled?(): boolean;
+  openGamePanel?(query: string): Promise<boolean>;
 }
 
 export interface Controller {
@@ -38,6 +40,7 @@ interface MeaningRoot {
 export function createController(deps: ControllerDeps): Controller {
   const { win, overlay } = deps;
   let latestRequestId = 0;
+  let latestSelectionId = 0;
   let meaningRoot: MeaningRoot | null = null;
 
   function readSelection(): SelectionSnapshot | null {
@@ -62,6 +65,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   function closeAll(): void {
     latestRequestId += 1;
+    latestSelectionId += 1;
     meaningRoot = null;
     overlay.hideCard();
     overlay.hideIcon();
@@ -140,16 +144,31 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   async function showIconForSelection(): Promise<void> {
+    const selectionId = ++latestSelectionId;
     const snapshot = readSelection();
     const check = snapshot ? checkSelection(snapshot.text) : null;
-    if (!snapshot || check?.kind !== 'ok' || !(await isIconEnabledSafely())) {
+    if (!snapshot || check?.kind !== 'ok') {
       overlay.hideIcon();
       return;
     }
-    overlay.showIcon(
-      snapshot.anchor,
-      () => void lookUp(check.query, snapshot.anchor, snapshot.context),
-    );
+    const showIcon = await isIconEnabledSafely();
+    if (selectionId !== latestSelectionId) return;
+    if (!showIcon) {
+      overlay.hideIcon();
+      return;
+    }
+    const lookup = () => void lookUp(check.query, snapshot.anchor, snapshot.context);
+    const openPanel = deps.openGamePanel;
+    if (deps.isGameEnabled?.() && openPanel) {
+      overlay.showIcon(snapshot.anchor, lookup, async () => {
+        if (!deps.isGameEnabled?.()) return false;
+        const opened = await openPanel(check.query);
+        if (opened && selectionId === latestSelectionId) overlay.hideIcon();
+        return opened;
+      });
+    } else {
+      overlay.showIcon(snapshot.anchor, lookup);
+    }
   }
 
   return {

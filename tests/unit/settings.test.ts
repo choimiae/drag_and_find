@@ -18,11 +18,12 @@ describe('settings', () => {
   it('reads what was saved', async () => {
     const area = memoryArea();
 
-    await saveSettings(area, { showIcon: false, theme: 'dark' });
+    await saveSettings(area, { showIcon: false, theme: 'dark', gameEnabled: false });
 
     expect(await loadSettings(area)).toEqual({
       showIcon: false,
       theme: 'dark',
+      gameEnabled: false,
     });
   });
 
@@ -40,6 +41,7 @@ describe('theme', () => {
     expect(parseSettings({ showIcon: false, theme })).toEqual({
       showIcon: false,
       theme: 'auto',
+      gameEnabled: false,
     });
   });
 
@@ -47,6 +49,7 @@ describe('theme', () => {
     expect(parseSettings({ showIcon: false })).toEqual({
       showIcon: false,
       theme: 'auto',
+      gameEnabled: false,
     });
   });
 });
@@ -63,9 +66,12 @@ describe('legacy settings', () => {
   it.each(['naver', 'google', 'bing', null])(
     'ignores the saved search engine %j',
     (searchEngine) => {
-      expect(parseSettings({ showIcon: false, theme: 'dark', searchEngine })).toEqual({
+      expect(
+        parseSettings({ showIcon: false, theme: 'dark', gameEnabled: false, searchEngine }),
+      ).toEqual({
         showIcon: false,
         theme: 'dark',
+        gameEnabled: false,
       });
     },
   );
