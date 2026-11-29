@@ -24,8 +24,8 @@ export function createGameClient(send: (request: GameRequest) => Promise<unknown
         return value as GameResponse;
       }
     } catch {
-      // Extension updates and storage failures share the same retry path.
+      // Updating the extension can disconnect an already open panel.
     }
-    return { status: 'storage_error' };
+    return { status: 'connection_error' };
   };
 }

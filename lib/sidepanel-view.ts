@@ -4,11 +4,9 @@ import { DEFAULT_SETTINGS, type ThemeSetting } from './settings';
 import { renderCard, type CardState } from './ui/card';
 import { OVERLAY_CSS } from './ui/styles';
 import { GAME_PANEL_CSS } from './game/panel-view';
-import type { CardHandlers } from './ui/card';
 
 export interface SidepanelView {
   showSelection(selection: string): void;
-  showCollected(collection: NonNullable<CardHandlers['collection']>): void;
   gameRoot: HTMLElement;
   showGame(): void;
   setGameAvailable(enabled: boolean): void;
@@ -52,8 +50,7 @@ export function createSidepanelView(
   let currentQuery = '';
   let meaningRoot: { query: string; result: LookupResult } | null = null;
   let gameAvailable = false;
-  let screen: 'context' | 'collection' | 'game' = 'context';
-  let collection: CardHandlers['collection'];
+  let screen: 'context' | 'game' = 'context';
 
   function close(): void {
     requestId += 1;
@@ -61,7 +58,6 @@ export function createSidepanelView(
     card.remove();
     empty.hidden = false;
     currentQuery = '';
-    collection = undefined;
     gameNav.hidden = true;
     if (gameAvailable) showGame();
   }
@@ -71,7 +67,6 @@ export function createSidepanelView(
     requestId += 1;
     currentQuery = '';
     meaningRoot = null;
-    collection = undefined;
     screen = 'game';
     card.remove();
     empty.hidden = true;
@@ -87,11 +82,7 @@ export function createSidepanelView(
     renderCard(card, query, state, {
       onClose: close,
       onRetry: () => void lookUp(query, isDetail),
-      onLookup: (word) => {
-        collection = undefined;
-        void lookUp(word);
-      },
-      collection,
+      onLookup: (word) => void lookUp(word),
       onSelectMeaning: (title) => {
         if (!meaningRoot && state.kind === 'result' && state.result.status === 'found') {
           meaningRoot = { query, result: state.result };
@@ -133,7 +124,6 @@ export function createSidepanelView(
       const sameSelection =
         screen === 'context' && check.kind === 'ok' && check.query === currentQuery;
       screen = 'context';
-      collection = undefined;
       if (check.kind === 'too_long') {
         requestId += 1;
         meaningRoot = null;
@@ -143,12 +133,6 @@ export function createSidepanelView(
       }
       if (sameSelection && card.isConnected) return;
       void lookUp(check.query);
-    },
-    showCollected(item) {
-      if (!gameAvailable) return;
-      screen = 'collection';
-      collection = item;
-      void lookUp(item.word);
     },
     gameRoot,
     showGame,

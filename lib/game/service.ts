@@ -115,6 +115,8 @@ export function createGameService(
       if (!current.complete || !current.hasNext) return failure('invalid');
       change.missionId = MISSIONS[1].id;
       change.slots = [null, null];
+    } else if (request.type === 'game:clear-composition') {
+      change.slots = [null, null];
     } else if (request.type === 'game:clear-slot' || request.type === 'game:place-syllable') {
       if (current.complete && request.type === 'game:place-syllable') return failure('invalid');
       const slots: [string | null, string | null] = [...state.slots];

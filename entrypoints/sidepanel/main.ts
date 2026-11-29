@@ -23,12 +23,7 @@ let storageRevision = 0;
 let activationRevision = 0;
 const panelWindowId = browser.windows.getCurrent().then((current) => current.id);
 const game = createGameClient((message) => browser.runtime.sendMessage(message));
-const gameView = createGamePanelView(
-  view.gameRoot,
-  game,
-  view.showCollected,
-  () => void refreshGame(),
-);
+const gameView = createGamePanelView(view.gameRoot, game, () => void refreshGame());
 let gameEnabled = false;
 let pendingSelection: PanelSelection | null = null;
 let focusGameSelection = false;

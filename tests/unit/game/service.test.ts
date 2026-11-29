@@ -88,6 +88,34 @@ describe('초성 미션', () => {
     });
   });
 
+  it('조합을 한 번에 비우면서 기록과 진행도를 보존한다', async () => {
+    const { game } = setup();
+    await game(collect('경제', 0));
+    await game({
+      type: 'game:place-syllable',
+      text: '기자',
+      syllable: '기',
+      ...start,
+      revision: 1,
+    });
+    await game({
+      type: 'game:place-syllable',
+      text: '기자',
+      syllable: '자',
+      ...start,
+      revision: 2,
+    });
+    const request = { type: 'game:clear-composition', ...start, revision: 3 } as const;
+    expect(await game(request)).toMatchObject({
+      status: 'ok',
+      snapshot: {
+        count: 1,
+        state: { revision: 4, slots: [null, null], words: [{ word: '경제' }] },
+      },
+    });
+    expect(await game(request)).toMatchObject({ status: 'stale' });
+  });
+
   it('저장 오류가 나면 수집을 확정하지 않고 같은 요청을 재시도할 수 있다', async () => {
     const storage = memoryArea();
     let fail = true;

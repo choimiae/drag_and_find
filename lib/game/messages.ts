@@ -24,10 +24,11 @@ export type GameRequest =
   | ({ type: 'game:collect-selection'; text: string } & Change)
   | ({ type: 'game:place-syllable'; text: string; syllable: string } & Change)
   | ({ type: 'game:clear-slot'; index: SlotIndex } & Change)
-  | ({ type: 'game:collect-composition' | 'game:next' } & Change)
+  | ({ type: 'game:clear-composition' | 'game:collect-composition' | 'game:next' } & Change)
   | { type: 'game:reset'; revision: number };
 export type WordStatus = 'ok' | 'duplicate' | 'not_in_lexicon';
-export type GameStatus = WordStatus | 'disabled' | 'stale' | 'invalid' | 'storage_error';
+export type GameStatus =
+  WordStatus | 'disabled' | 'stale' | 'invalid' | 'storage_error' | 'connection_error';
 export type GameSnapshot = {
   state: GameState;
   mission: Mission;
@@ -81,6 +82,7 @@ export function isGameRequest(input: unknown): input is GameRequest {
     case 'game:clear-slot':
       return input.index === 0 || input.index === 1;
     case 'game:collect-composition':
+    case 'game:clear-composition':
     case 'game:next':
       return true;
     default:
