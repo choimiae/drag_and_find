@@ -16,6 +16,7 @@ import { panelIntentKey, readPanelIntent, type PanelIntent } from '../../lib/pan
 const view = createSidepanelView(
   document,
   createLookupClient((message) => browser.runtime.sendMessage(message)),
+  () => void loadSelection(activeTabId, true),
 );
 
 let activeTabId: number | undefined;
@@ -70,10 +71,10 @@ function applySettings(settings: Settings): void {
   }
 }
 
-async function loadSelection(tabId: number | undefined): Promise<void> {
+async function loadSelection(tabId: number | undefined, keepEmpty = false): Promise<void> {
   activeTabId = tabId;
   if (tabId === undefined) {
-    view.clear();
+    if (!keepEmpty) view.clear();
     return;
   }
   const revision = storageRevision;
@@ -82,7 +83,7 @@ async function loadSelection(tabId: number | undefined): Promise<void> {
   if (tabId !== activeTabId || revision !== storageRevision) return;
   const selection = stored[key];
   if (typeof selection === 'string') view.showSelection(selection);
-  else view.clear();
+  else if (!keepEmpty) view.clear();
 }
 
 browser.storage.onChanged.addListener((changes, areaName) => {
@@ -131,7 +132,8 @@ browser.tabs.onActivated.addListener(({ tabId, windowId }) => {
   void panelWindowId.then((currentWindowId) => {
     if (windowId !== currentWindowId) return;
     activationRevision += 1;
-    if (!initialized || (gameEnabled && intent?.kind === 'game')) activeTabId = tabId;
+    if (!initialized || view.isStickerbookOpen() || (gameEnabled && intent?.kind === 'game'))
+      activeTabId = tabId;
     else void loadSelection(tabId);
   });
 });

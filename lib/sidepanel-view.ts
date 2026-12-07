@@ -4,6 +4,8 @@ import { DEFAULT_SETTINGS, type ThemeSetting } from './settings';
 import { renderCard, type CardState } from './ui/card';
 import { OVERLAY_CSS } from './ui/styles';
 import { GAME_PANEL_CSS } from './game/panel-view';
+import { createStickerbook } from './stickerbook/view';
+import { STICKERBOOK_CSS } from './stickerbook/styles';
 
 export interface SidepanelView {
   showSelection(selection: string): void;
@@ -11,6 +13,7 @@ export interface SidepanelView {
   showGame(): void;
   setGameAvailable(enabled: boolean): void;
   setTheme(theme: ThemeSetting): void;
+  isStickerbookOpen(): boolean;
   clear(): void;
 }
 
@@ -18,6 +21,7 @@ export interface SidepanelView {
 export function createSidepanelView(
   doc: Document,
   lookup: (query: string) => Promise<LookupResult>,
+  onOpenLookup?: () => void,
 ): SidepanelView {
   const host = doc.createElement('main');
   host.dataset.theme = DEFAULT_SETTINGS.theme;
@@ -25,6 +29,7 @@ export function createSidepanelView(
   const style = doc.createElement('style');
   style.textContent = `${OVERLAY_CSS}
     ${GAME_PANEL_CSS}
+    ${STICKERBOOK_CSS}
     :host { display: block; min-height: 100vh; box-sizing: border-box; padding: 12px; background: var(--dnf-surface-alt); }
     .card { position: static; width: 100%; max-height: calc(100vh - 24px); box-shadow: none; }
     .empty { color: var(--dnf-muted); padding: 16px 4px; font-size: 13px; }
@@ -43,41 +48,74 @@ export function createSidepanelView(
   gameNav.textContent = '미션으로 돌아가기';
   gameNav.hidden = true;
   gameNav.addEventListener('click', showGame);
-  shadow.append(style, gameNav, empty, gameRoot);
+  const stickerNav = doc.createElement('button');
+  stickerNav.type = 'button';
+  stickerNav.className = 'panel-game-nav';
+  stickerNav.textContent = '스티커북';
+  stickerNav.hidden = true;
+  stickerNav.addEventListener('click', showStickerbook);
+  const stickerRoot = doc.createElement('section');
+  stickerRoot.hidden = true;
+  const openStickerList = createStickerbook(stickerRoot, showLookup);
+  shadow.append(style, gameNav, stickerNav, empty, gameRoot, stickerRoot);
   doc.body.append(host);
 
   let requestId = 0;
   let currentQuery = '';
   let meaningRoot: { query: string; result: LookupResult } | null = null;
   let gameAvailable = false;
-  let screen: 'context' | 'game' = 'context';
+  let screen: 'context' | 'game' | 'stickerbook' = 'context';
 
-  function close(): void {
+  function resetLookup(): void {
     requestId += 1;
     meaningRoot = null;
     card.remove();
-    empty.hidden = false;
     currentQuery = '';
+  }
+
+  function close(): void {
+    resetLookup();
+    empty.hidden = false;
     gameNav.hidden = true;
+    stickerNav.hidden = true;
     if (gameAvailable) showGame();
   }
 
   function showGame(): void {
     if (!gameAvailable) return;
-    requestId += 1;
-    currentQuery = '';
-    meaningRoot = null;
+    resetLookup();
     screen = 'game';
-    card.remove();
     empty.hidden = true;
     gameNav.hidden = true;
+    stickerNav.hidden = false;
+    stickerRoot.hidden = true;
     gameRoot.hidden = false;
+  }
+
+  function showStickerbook(): void {
+    if (!gameAvailable) return;
+    resetLookup();
+    screen = 'stickerbook';
+    empty.hidden = gameNav.hidden = stickerNav.hidden = gameRoot.hidden = true;
+    stickerRoot.hidden = false;
+    openStickerList();
+  }
+
+  function showLookup(): void {
+    screen = 'context';
+    stickerRoot.hidden = true;
+    empty.hidden = false;
+    gameNav.hidden = stickerNav.hidden = !gameAvailable;
+    if (gameAvailable) gameNav.focus();
+    onOpenLookup?.();
   }
 
   function show(query: string, state: CardState, isDetail = false): void {
     empty.hidden = true;
     gameRoot.hidden = true;
+    stickerRoot.hidden = true;
     gameNav.hidden = !gameAvailable;
+    stickerNav.hidden = !gameAvailable;
     if (!card.isConnected) shadow.append(card);
     renderCard(card, query, state, {
       onClose: close,
@@ -143,14 +181,17 @@ export function createSidepanelView(
       else if (!enabled && screen !== 'context') {
         screen = 'context';
         gameRoot.hidden = true;
+        stickerRoot.hidden = true;
         close();
       } else {
         gameNav.hidden = !enabled || !card.isConnected;
+        stickerNav.hidden = !enabled || !card.isConnected;
       }
     },
     setTheme(theme) {
       host.dataset.theme = theme;
     },
+    isStickerbookOpen: () => screen === 'stickerbook',
     clear() {
       if (screen === 'context') close();
     },
