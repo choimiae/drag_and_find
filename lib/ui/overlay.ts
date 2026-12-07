@@ -130,8 +130,8 @@ export function createOverlay(doc: Document, win: Window): Overlay {
       const collect = doc.createElement('button');
       collect.type = 'button';
       collect.className = 'collection-action';
-      collect.title = '모을 단어나 글자 고르기';
-      collect.append(panelIcon(doc), '고르기');
+      collect.title = '선택한 글을 미션으로 보내기';
+      collect.append(collectIcon(doc), '줍기');
       const status = doc.createElement('span');
       status.className = 'collection-action-status';
       status.setAttribute('role', 'status');
@@ -203,26 +203,29 @@ export function createOverlay(doc: Document, win: Window): Overlay {
   };
 }
 
-/** 흰 돋보기 선 아이콘. 이모지는 운영체제마다 모양이 달라 SVG로 그린다. */
-function panelIcon(doc: Document): SVGSVGElement {
+function collectIcon(doc: Document): SVGSVGElement {
   const svg = doc.createElementNS(SVG_NS, 'svg');
   setAttributes(svg, {
-    width: '14',
-    height: '14',
+    width: '18',
+    height: '18',
     viewBox: '0 0 24 24',
     fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.7',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
     'aria-hidden': 'true',
+    focusable: 'false',
   });
   const path = doc.createElementNS(SVG_NS, 'path');
   setAttributes(path, {
-    d: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm10 0v14',
-    stroke: 'currentColor',
-    'stroke-width': '1.7',
+    d: 'M9 3H6a3 3 0 0 0-3 3v3m12-6h3a3 3 0 0 1 3 3v3M3 15v3a3 3 0 0 0 3 3h3m12-6v3a3 3 0 0 1-3 3h-3m-3-13v8m-4-4h8',
   });
   svg.append(path);
   return svg;
 }
 
+/** 흰 돋보기 선 아이콘. 이모지는 운영체제마다 모양이 달라 SVG로 그린다. */
 function magnifierIcon(doc: Document): SVGSVGElement {
   const svg = doc.createElementNS(SVG_NS, 'svg');
   setAttributes(svg, {

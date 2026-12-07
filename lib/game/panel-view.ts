@@ -299,7 +299,7 @@ export function createGamePanelView(
     heading.dataset.role = 'selected-text-heading';
     section.append(heading);
     if (!selection) {
-      const hint = el('p', '웹페이지에서 글을 드래그한 뒤 고르기를 눌러 보세요.', 'game-hint');
+      const hint = el('p', '웹페이지에서 글을 드래그한 뒤 줍기를 눌러 보세요.', 'game-hint');
       section.append(hint);
       return section;
     }

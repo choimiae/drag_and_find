@@ -8,7 +8,7 @@ declare const chrome: typeof import('wxt/browser').browser;
 
 async function send(page: Page, word: string) {
   await page.getByText(word, { exact: true }).dblclick();
-  await page.getByRole('button', { name: '고르기', exact: true }).click();
+  await page.getByRole('button', { name: '줍기', exact: true }).click();
 }
 
 async function fillSlots(panel: Page, word: string) {
@@ -60,7 +60,7 @@ test('설정에서 시작해 모든 미션을 완료하고 수집한 단어의 �
   await page.goto('https://example.test/game/market');
   await page.getByText('경제', { exact: true }).dblclick();
   await expect(page.getByRole('button', { name: '선택한 단어 찾기' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '고르기', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '줍기', exact: true })).toHaveCount(0);
   const extensionUrl = 'chrome-extension://' + extensionId;
   const options = await context.newPage();
   await options.goto(extensionUrl + '/options.html');
@@ -83,9 +83,7 @@ test('설정에서 시작해 모든 미션을 완료하고 수집한 단어의 �
   const panel = await context.newPage();
   await panel.goto(extensionUrl + '/sidepanel.html');
   await expect(panel.getByRole('heading', { name: 'ㄱㅈ 미션' })).toBeVisible();
-  await expect(
-    panel.getByText('웹페이지에서 글을 드래그한 뒤 고르기를 눌러 보세요.'),
-  ).toBeVisible();
+  await expect(panel.getByText('웹페이지에서 글을 드래그한 뒤 줍기를 눌러 보세요.')).toBeVisible();
   await expect(options.getByRole('status')).toBeEmpty();
 
   await send(page, '방문');
