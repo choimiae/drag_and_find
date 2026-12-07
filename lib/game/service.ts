@@ -12,18 +12,28 @@ import { dictionaryUrl, MISSIONS } from './missions';
 import { getInitial, getSelectionActions } from './rules';
 
 function initialState(revision = 0): GameState {
-  return { schemaVersion: 1, revision, missionId: MISSIONS[0].id, slots: [null, null], words: [] };
+  const mission = MISSIONS[0];
+  return {
+    schemaVersion: 1,
+    revision,
+    missionId: mission.id,
+    slots: mission.initials.map(() => null),
+    words: [],
+  };
 }
 
 function isCollectedWord(value: unknown): value is CollectedWord {
+  if (!isRecord(value)) return false;
+  const { word } = value;
   return (
-    isRecord(value) &&
-    typeof value.word === 'string' &&
-    /^[가-힣]{2}$/u.test(value.word) &&
+    typeof word === 'string' &&
+    /^[가-힣]+$/u.test(word) &&
     typeof value.collectedAt === 'number' &&
     Number.isFinite(value.collectedAt) &&
     (value.method === 'selection' || value.method === 'composition') &&
-    MISSIONS.some((mission) => mission.id === value.missionId)
+    MISSIONS.some(
+      (mission) => mission.id === value.missionId && mission.initials.length === word.length,
+    )
   );
 }
 
@@ -37,7 +47,7 @@ function parseState(raw: unknown): GameState {
   if (
     !mission ||
     !Array.isArray(slots) ||
-    slots.length !== 2 ||
+    slots.length !== mission.initials.length ||
     !slots.every(
       (slot, index) =>
         slot === null || (typeof slot === 'string' && getInitial(slot) === mission.initials[index]),
@@ -51,7 +61,7 @@ function parseState(raw: unknown): GameState {
     schemaVersion: 1,
     revision: raw.revision,
     missionId: mission.id,
-    slots: [slots[0], slots[1]],
+    slots,
     words: raw.words,
   };
 }
@@ -70,7 +80,7 @@ function snapshot(state: GameState): GameSnapshot {
     mission,
     count,
     complete: count >= mission.goal,
-    hasNext: state.missionId === MISSIONS[0].id,
+    hasNext: MISSIONS.indexOf(mission) < MISSIONS.length - 1,
     composition: word ? { word, status: wordStatus(state, word) } : null,
     dictionaryUrls: Object.fromEntries(state.words.map(({ word }) => [word, dictionaryUrl(word)])),
   };
@@ -112,22 +122,26 @@ export function createGameService(
 
     let collected: GameResponse['collected'];
     if (request.type === 'game:next') {
-      if (!current.complete || !current.hasNext) return failure('invalid');
-      change.missionId = MISSIONS[1].id;
-      change.slots = [null, null];
+      const next = MISSIONS[MISSIONS.indexOf(current.mission) + 1];
+      if (!current.complete || !next) return failure('invalid');
+      change.missionId = next.id;
+      change.slots = next.initials.map(() => null);
     } else if (request.type === 'game:clear-composition') {
-      change.slots = [null, null];
+      change.slots = current.mission.initials.map(() => null);
     } else if (request.type === 'game:clear-slot' || request.type === 'game:place-syllable') {
       if (current.complete && request.type === 'game:place-syllable') return failure('invalid');
-      const slots: [string | null, string | null] = [...state.slots];
+      const slots = [...state.slots];
       if (request.type === 'game:clear-slot') {
+        if (!isRevision(request.index) || request.index >= slots.length) return failure('invalid');
         slots[request.index] = null;
       } else {
         const letter = getSelectionActions(request.text, current.mission).letters.find(
           ({ syllable }) => syllable === request.syllable,
         );
-        if (!letter) return failure('invalid');
-        slots[letter.index] = letter.syllable;
+        const index =
+          request.index ?? (letter?.indices.length === 1 ? letter.indices[0] : undefined);
+        if (index === undefined || !letter?.indices.includes(index)) return failure('invalid');
+        slots[index] = letter.syllable;
       }
       change.slots = slots;
     } else {
@@ -138,7 +152,7 @@ export function createGameService(
       const status = wordStatus(state, word);
       if (status !== 'ok') return failure(status);
       const method = request.type === 'game:collect-composition' ? 'composition' : 'selection';
-      if (method === 'composition') change.slots = [null, null];
+      if (method === 'composition') change.slots = current.mission.initials.map(() => null);
       change.words = [
         ...state.words,
         { word, method, missionId: state.missionId, collectedAt: now() },

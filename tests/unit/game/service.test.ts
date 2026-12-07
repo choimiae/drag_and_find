@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getSelectionActions } from '../../../lib/game/rules';
 import { createGameService } from '../../../lib/game/service';
 import { MISSIONS, dictionaryUrl } from '../../../lib/game/missions';
+import { GAME_STATE_KEY } from '../../../lib/game/messages';
 import { memoryArea } from '../memory-area';
 
 const mission = MISSIONS[0]!;
@@ -25,8 +26,8 @@ describe('초성 미션', () => {
     expect(getSelectionActions('경제는', mission)).toEqual({
       directWord: null,
       letters: [
-        { syllable: '경', index: 0 },
-        { syllable: '제', index: 1 },
+        { syllable: '경', indices: [0] },
+        { syllable: '제', indices: [1] },
       ],
     });
     expect(getSelectionActions('방문', mission)).toEqual({ directWord: null, letters: [] });
@@ -114,6 +115,56 @@ describe('초성 미션', () => {
       },
     });
     expect(await game(request)).toMatchObject({ status: 'stale' });
+  });
+
+  it('이전 두 글자 기록에서 반복 초성 미션으로 넘어가고 지정한 칸에만 담는다', async () => {
+    const oldWords = ['사과', '시간', '성공'].map((word) => ({
+      word,
+      missionId: 'second',
+      collectedAt: 1,
+      method: 'composition',
+    }));
+    const storage = memoryArea({
+      [GAME_STATE_KEY]: {
+        schemaVersion: 1,
+        revision: 6,
+        missionId: 'second',
+        slots: [null, null],
+        words: oldWords,
+      },
+    });
+    const game = createGameService(storage, async () => true);
+    const next = await game({ type: 'game:next', missionId: 'second', revision: 6 });
+    expect(next.snapshot).toMatchObject({
+      mission: { initials: ['ㅇ', 'ㄱ', 'ㄱ'] },
+      state: { slots: [null, null, null], words: oldWords },
+    });
+    const missionId = next.snapshot!.mission.id;
+    const request = {
+      type: 'game:place-syllable',
+      missionId,
+      revision: 7,
+      text: '애국가',
+      syllable: '가',
+    } as const;
+    expect(await game(request)).toMatchObject({ status: 'invalid' });
+    expect(await game({ ...request, index: 0 })).toMatchObject({ status: 'invalid' });
+    expect(await game({ ...request, index: 2 })).toMatchObject({
+      status: 'ok',
+      snapshot: { state: { slots: [null, null, '가'] } },
+    });
+    await game({ ...request, revision: 8, syllable: '애' });
+    await game({ ...request, revision: 9, syllable: '국', index: 1 });
+    const collected = await game({ type: 'game:collect-composition', missionId, revision: 10 });
+    expect(collected).toMatchObject({
+      status: 'ok',
+      snapshot: { count: 1, state: { slots: [null, null, null] } },
+      collected: { word: '애국가' },
+    });
+    expect(
+      (await createGameService(storage, async () => true)({ type: 'game:get' })).snapshot?.state
+        .words,
+    ).toEqual([...oldWords, expect.objectContaining({ word: '애국가', missionId })]);
   });
 
   it('저장 오류가 나면 수집을 확정하지 않고 같은 요청을 재시도할 수 있다', async () => {

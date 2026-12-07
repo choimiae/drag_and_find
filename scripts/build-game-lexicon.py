@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract two-syllable noun headwords from the official KRDict JSON ZIP."""
+"""Extract two-syllable nouns and longer mission words from the official KRDict JSON ZIP."""
 import argparse
 import json
 import re
@@ -25,7 +25,7 @@ def extract_entries(document):
                 if feat["att"] != "writtenForm":
                     continue
                 word = unicodedata.normalize("NFC", feat["val"])
-                if re.fullmatch(r"[가-힣]{2}", word):
+                if re.fullmatch(r"[가-힣]{2,3}", word):
                     yield word, identifier, entry
 
 
@@ -77,13 +77,14 @@ def main():
         for name in members:
             with archive.open(name) as member:
                 for word, identifier, entry in extract_entries(json.load(member)):
+                    initials = "".join(INITIALS[(ord(char) - 0xAC00) // 588] for char in word)
+                    if len(word) > 2 and initials not in args.mission:
+                        continue
                     if word in entries and entries[word] <= identifier:
                         continue
                     entries[word] = identifier
-                    if args.meanings:
-                        initials = "".join(INITIALS[(ord(char) - 0xAC00) // 588] for char in word)
-                        if initials in args.mission:
-                            meanings[word] = extract_meanings(entry)
+                    if args.meanings and initials in args.mission:
+                        meanings[word] = extract_meanings(entry)
     if not entries:
         parser.error("no matching entries found")
     metadata = {"version": versions.pop(), "license": "CC-BY-SA-2.0-KR"}

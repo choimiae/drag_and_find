@@ -1,5 +1,4 @@
 import type { Mission } from './missions';
-import type { SlotIndex } from './rules';
 import { MAX_QUERY_LENGTH } from '../selection';
 
 export const GAME_STATE_KEY = 'game-state';
@@ -15,15 +14,15 @@ export type GameState = {
   schemaVersion: 1;
   revision: number;
   missionId: string;
-  slots: readonly [string | null, string | null];
+  slots: readonly (string | null)[];
   words: readonly CollectedWord[];
 };
 type Change = { missionId: string; revision: number };
 export type GameRequest =
   | { type: 'game:get' }
   | ({ type: 'game:collect-selection'; text: string } & Change)
-  | ({ type: 'game:place-syllable'; text: string; syllable: string } & Change)
-  | ({ type: 'game:clear-slot'; index: SlotIndex } & Change)
+  | ({ type: 'game:place-syllable'; text: string; syllable: string; index?: number } & Change)
+  | ({ type: 'game:clear-slot'; index: number } & Change)
   | ({ type: 'game:clear-composition' | 'game:collect-composition' | 'game:next' } & Change)
   | { type: 'game:reset'; revision: number };
 export type WordStatus = 'ok' | 'duplicate' | 'not_in_lexicon';
@@ -77,10 +76,11 @@ export function isGameRequest(input: unknown): input is GameRequest {
       return (
         isSelectionText(input.text) &&
         typeof input.syllable === 'string' &&
-        /^[가-힣]$/u.test(input.syllable)
+        /^[가-힣]$/u.test(input.syllable) &&
+        (input.index === undefined || isRevision(input.index))
       );
     case 'game:clear-slot':
-      return input.index === 0 || input.index === 1;
+      return isRevision(input.index);
     case 'game:collect-composition':
     case 'game:clear-composition':
     case 'game:next':

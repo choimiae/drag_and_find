@@ -17,11 +17,10 @@ async function fillSlots(panel: Page, word: string) {
   }
 }
 
-test('고르기에서 글자를 담고 합쳐진 단어를 눌러 수집한다', async ({
+test('설정에서 시작해 모든 미션을 완료하고 수집한 단어의 뜻을 확인한다', async ({
   page,
   context,
   extensionId,
-  serviceWorker,
 }) => {
   test.slow();
   let lookups = 0;
@@ -39,7 +38,21 @@ test('고르기에서 글자를 담고 합쳐진 단어를 눌러 수집한다',
       contentType: 'text/html; charset=utf-8',
       body:
         '<h1>동네 소식</h1>' +
-        ['경제', '경험', '기존', '자료', '과정', '사과', '시간', '성공', '방문', '갛잫']
+        [
+          '경제',
+          '경험',
+          '기존',
+          '자료',
+          '과정',
+          '사과',
+          '시간',
+          '성공',
+          '방문',
+          '갛잫',
+          '애국가',
+          '야구공',
+          '양고기',
+        ]
           .map((word) => '<p><span>' + word + '</span></p>')
           .join(''),
     }),
@@ -48,9 +61,32 @@ test('고르기에서 글자를 담고 합쳐진 단어를 눌러 수집한다',
   await page.getByText('경제', { exact: true }).dblclick();
   await expect(page.getByRole('button', { name: '선택한 단어 찾기' })).toBeVisible();
   await expect(page.getByRole('button', { name: '고르기', exact: true })).toHaveCount(0);
-  await serviceWorker.evaluate(() => chrome.storage.local.set({ settings: { gameEnabled: true } }));
+  const extensionUrl = 'chrome-extension://' + extensionId;
+  const options = await context.newPage();
+  await options.goto(extensionUrl + '/options.html');
+  const gameToggle = options.getByRole('switch', { name: '초성 미션과 단어 수집' });
+  const openPanel = options.getByRole('button', { name: '미션 패널 열기' });
+  await expect(gameToggle).not.toBeChecked();
+  await expect(openPanel).toBeDisabled();
+  await gameToggle.check();
+  await openPanel.click();
+  await expect
+    .poll(() =>
+      options.evaluate(async () => {
+        const { id } = await chrome.windows.getCurrent();
+        const key = 'panel-intent:' + id;
+        return (await chrome.storage.session.get(key))[key];
+      }),
+    )
+    .toMatchObject({ kind: 'game' });
+
   const panel = await context.newPage();
-  await panel.goto('chrome-extension://' + extensionId + '/sidepanel.html');
+  await panel.goto(extensionUrl + '/sidepanel.html');
+  await expect(panel.getByRole('heading', { name: 'ㄱㅈ 미션' })).toBeVisible();
+  await expect(
+    panel.getByText('웹페이지에서 글을 드래그한 뒤 고르기를 눌러 보세요.'),
+  ).toBeVisible();
+  await expect(options.getByRole('status')).toBeEmpty();
 
   await send(page, '방문');
   await expect(panel.getByText('미션에 맞는 글자가 없어요.')).toBeVisible();
@@ -59,7 +95,6 @@ test('고르기에서 글자를 담고 합쳐진 단어를 눌러 수집한다',
     'value',
     '0',
   );
-  await expect(panel.getByRole('heading', { name: 'ㄱㅈ 미션' })).toBeVisible();
   await expect(panel.locator('.game-panel > section').first()).toHaveClass(/game-selection/);
   const emptySlots = await panel.locator('.game-slots').boundingBox();
   await fillSlots(panel, '경제');
@@ -128,9 +163,43 @@ test('고르기에서 글자를 담고 합쳐진 단어를 눌러 수집한다',
     await fillSlots(panel, word);
     await panel.getByRole('button', { name: word + ' 수집', exact: true }).click();
   }
+  await expect(panel.getByText('ㅅㄱ 미션을 완료했어요.')).toBeVisible();
+  await next.click();
+  await expect(panel.getByRole('heading', { name: 'ㅇㄱㄱ 미션' })).toBeVisible();
+  await send(second, '애국가');
+  const last = panel.getByRole('button', { name: '마지막 ㄱ 칸', exact: true });
+  const targets = panel.locator('.game-slot-target');
+  await fillSlots(panel, '가');
+  await expect(targets).toHaveCount(2);
+  await expect(panel.locator('.game-slot[data-filled]')).toHaveCount(0);
+  await panel.keyboard.press('Escape');
+  await expect(targets).toHaveCount(0);
+  await fillSlots(panel, '가');
+  await last.click();
+  await expect(panel.locator('[data-slot-index="2"] strong')).toHaveText('가');
+  await fillSlots(panel, '애');
+  await expect(targets).toHaveCount(0);
+  await expect(panel.locator('[data-slot-index="0"] strong')).toHaveText('애');
+  await fillSlots(panel, '국');
+  await panel.getByRole('button', { name: '2번째 ㄱ 칸', exact: true }).click();
+  await panel.getByRole('button', { name: '애국가 수집', exact: true }).click();
+  await expect(panel.getByRole('listitem').first()).toContainText('애국가');
+  for (const word of ['야구공', '양고기']) {
+    await send(second, word);
+    for (const [index, syllable] of [...word].entries()) {
+      await fillSlots(panel, syllable);
+      if (index > 0) {
+        await panel.locator('.game-slot-target[data-slot-index="' + index + '"]').click();
+      }
+    }
+    await panel.getByRole('button', { name: word + ' 수집', exact: true }).click();
+  }
   await expect(panel.getByText('모든 미션을 완료했어요.')).toBeVisible();
   await expect(next).toBeHidden();
   await expect(panel.locator('.game-composition')).toBeHidden();
+  await panel.reload();
+  await expect(panel.getByText('모든 미션을 완료했어요.')).toBeVisible();
+  await expect(panel.getByRole('listitem')).toHaveCount(9);
   expect(lookups).toBe(0);
   expect(analytics).toBe(0);
   await panel.getByRole('button', { name: '기자 뜻 보기' }).click();

@@ -26,6 +26,8 @@ type Feedback = {
   retry?: () => void;
 };
 
+type PlacementRequest = Extract<GameRequest, { type: 'game:place-syllable' }>;
+
 export const GAME_PANEL_CSS = `
 .game-panel { color: var(--dnf-text); font-size: 13px; line-height: 1.55; }
 .game-panel > section + section { margin-top: 10px; }
@@ -75,10 +77,15 @@ export const GAME_PANEL_CSS = `
 .game-panel .game-merged { width: 100%; }
 .game-panel .game-merged strong, .game-panel .game-slot strong { font-size: 29px; line-height: 1; }
 .game-panel .game-merged span { font-size: 11px; }
-.game-panel .game-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.game-panel .game-slots { display: grid; grid-template-columns: repeat(var(--game-slot-count), minmax(0, 1fr)); gap: 7px; }
 .game-panel .game-slot { position: relative; border: 1px dashed var(--dnf-accent-line); color: var(--dnf-muted); }
 .game-panel .game-slot[data-filled] { border: 1px solid var(--dnf-accent-line); background: var(--dnf-accent-soft); }
 .game-panel .game-slot[data-filled] strong { color: var(--dnf-tag-text); }
+.game-panel .game-slot.game-slot-target {
+  border: 2px solid var(--dnf-accent); background: var(--dnf-accent-soft); color: var(--dnf-tag-text);
+}
+.game-panel .game-letter[aria-pressed="true"] { border-color: var(--dnf-accent); background: var(--dnf-accent-soft); }
+.game-panel .game-placement-hint { margin-top: 8px; color: var(--dnf-tag-text); font-weight: 650; }
 .game-panel .game-slot button {
   position: absolute; right: 4px; top: 4px; min-width: 24px; min-height: 24px;
   padding: 0; border: 0; background: transparent;
@@ -138,6 +145,7 @@ export function createGamePanelView(
   root.className = 'game-panel';
   let snapshot: GameSnapshot | undefined;
   let selection: PanelSelection | null = null;
+  let pendingPlacement: { request: PlacementRequest; indices: readonly number[] } | undefined;
   let feedback: Feedback | undefined;
   let recentWord: string | undefined;
   let expandedWord: string | undefined;
@@ -171,6 +179,7 @@ export function createGamePanelView(
     render();
     const response = await send(request);
     busy = false;
+    pendingPlacement = undefined;
     if (
       response.snapshot &&
       (!snapshot || response.snapshot.state.revision >= snapshot.state.revision)
@@ -260,6 +269,29 @@ export function createGamePanelView(
     );
   }
 
+  function chooseLetter(request: PlacementRequest, indices: readonly number[]) {
+    if (indices.length === 1) {
+      void change(request, 'selection', request.syllable);
+      return;
+    }
+    if (pendingPlacement?.request.syllable === request.syllable) {
+      cancelPlacement();
+      return;
+    }
+    pendingPlacement = { request, indices };
+    feedback = undefined;
+    render();
+    root.querySelector<HTMLElement>('.game-slot-target')?.focus();
+  }
+
+  function cancelPlacement() {
+    if (!pendingPlacement) return;
+    const { syllable } = pendingPlacement.request;
+    pendingPlacement = undefined;
+    render();
+    root.querySelector<HTMLElement>('[data-letter="' + syllable + '"]')?.focus();
+  }
+
   function renderSelection(current: GameSnapshot) {
     const section = el('section', undefined, 'game-surface game-selection');
     const heading = el('h3', '선택한 글');
@@ -279,24 +311,26 @@ export function createGamePanelView(
     } else {
       const row = el('div', undefined, 'game-row');
       const changeTarget = { missionId: current.mission.id, revision: current.state.revision };
-      for (const { syllable, index } of letters) {
+      for (const { syllable, indices } of letters) {
+        const index = indices[0]!;
         const previous = current.state.slots[index];
         const initial = current.mission.initials[index];
         const description =
-          previous && previous !== syllable
-            ? initial + ' 칸의 ‘' + previous + '’을 ‘' + syllable + '’으로 바꾸기'
-            : initial + ' 칸에 담기';
-        const control = button(
-          syllable,
-          () =>
-            void change(
-              { type: 'game:place-syllable', ...changeTarget, text, syllable },
-              'selection',
-              syllable,
-            ),
+          indices.length > 1
+            ? '담을 ' + initial + ' 칸 고르기'
+            : previous && previous !== syllable
+              ? initial + ' 칸의 ‘' + previous + '’을 ‘' + syllable + '’으로 바꾸기'
+              : initial + ' 칸에 담기';
+        const control = button(syllable, () =>
+          chooseLetter({ type: 'game:place-syllable', ...changeTarget, text, syllable }, indices),
         );
         control.classList.add('game-letter');
         control.dataset.letter = syllable;
+        if (indices.length > 1)
+          control.setAttribute(
+            'aria-pressed',
+            String(pendingPlacement?.request.syllable === syllable),
+          );
         control.setAttribute('aria-description', description);
         control.title = description;
         control.disabled = busy;
@@ -312,7 +346,7 @@ export function createGamePanelView(
     const board = el('div', undefined, 'game-composition');
     const target = { missionId: current.mission.id, revision: current.state.revision };
     const composition = current.composition;
-    if (!current.complete && composition?.status === 'ok') {
+    if (!pendingPlacement && composition?.status === 'ok') {
       const combine = button(
         '',
         () => void change({ type: 'game:collect-composition', ...target }, 'composition'),
@@ -325,24 +359,50 @@ export function createGamePanelView(
     } else {
       board.append(renderSlots(current, target));
     }
-    const reset = button(
-      '↻',
-      () => void change({ type: 'game:clear-composition', ...target }, 'composition'),
-    );
+    const reset = button('↻', () => {
+      if (current.state.slots.some(Boolean)) {
+        void change({ type: 'game:clear-composition', ...target }, 'composition');
+      } else {
+        cancelPlacement();
+      }
+    });
     reset.classList.add('game-reset');
     reset.setAttribute('aria-label', '조합 초기화');
     reset.title = '조합 초기화';
-    reset.disabled = busy || !current.state.slots.some(Boolean);
+    reset.disabled = busy || (!pendingPlacement && !current.state.slots.some(Boolean));
     board.append(reset);
     return board;
   }
 
   function renderSlots(current: GameSnapshot, target: { missionId: string; revision: number }) {
     const slots = el('div', undefined, 'game-slots');
-    for (const index of [0, 1] as const) {
+    const initials = current.mission.initials;
+    slots.style.setProperty('--game-slot-count', String(initials.length));
+    for (const [index, initial] of initials.entries()) {
       const letter = current.state.slots[index];
-      const initial = current.mission.initials[index];
+      const placement = pendingPlacement;
+      const repeat = initials.indexOf(initial) !== initials.lastIndexOf(initial);
+      const name = repeat
+        ? (index === initials.length - 1 ? '마지막 ' : index + 1 + '번째 ') + initial + ' 칸'
+        : initial + ' 칸';
+      if (placement?.indices.includes(index)) {
+        const destination = button(
+          '',
+          () =>
+            void change({ ...placement.request, index }, 'selection', placement.request.syllable),
+        );
+        destination.classList.add('game-slot', 'game-slot-target');
+        destination.setAttribute('aria-label', name + (letter ? ', ‘' + letter + '’ 바꾸기' : ''));
+        destination.setAttribute('aria-describedby', 'game-placement-hint');
+        destination.dataset.slotIndex = String(index);
+        destination.toggleAttribute('data-filled', Boolean(letter));
+        destination.disabled = busy;
+        destination.append(el('strong', letter ?? initial));
+        slots.append(destination);
+        continue;
+      }
       const tile = el('div', undefined, 'game-slot');
+      tile.dataset.slotIndex = String(index);
       tile.append(el('strong', letter ?? initial));
       if (letter) {
         tile.dataset.filled = '';
@@ -350,7 +410,7 @@ export function createGamePanelView(
           '×',
           () => void change({ type: 'game:clear-slot', ...target, index }, 'composition'),
         );
-        clear.setAttribute('aria-label', initial + ' 칸 비우기');
+        clear.setAttribute('aria-label', name + ' 비우기');
         clear.disabled = busy;
         tile.append(clear);
       }
@@ -375,11 +435,20 @@ export function createGamePanelView(
     } else {
       section.append(renderComposition(current));
     }
+    if (pendingPlacement) {
+      const hint = statusText(
+        '‘' + pendingPlacement.request.syllable + '’ 담기 · 칸을 골라 주세요.',
+        'game-placement-hint',
+      );
+      hint.id = 'game-placement-hint';
+      section.append(hint);
+    }
     const hasFeedback = appendResult(section, 'composition');
     if (!hasFeedback && readStatus !== 'ok') {
       section.append(readNotice(readStatus));
     } else if (
       !hasFeedback &&
+      !pendingPlacement &&
       !current.complete &&
       current.composition &&
       current.composition.status !== 'ok'
@@ -495,6 +564,12 @@ export function createGamePanelView(
     );
   }
 
+  root.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && pendingPlacement) {
+      event.preventDefault();
+      cancelPlacement();
+    }
+  });
   render();
   return {
     update(response: GameResponse) {
@@ -506,12 +581,20 @@ export function createGamePanelView(
         (!snapshot || response.snapshot.state.revision >= snapshot.state.revision)
       ) {
         snapshot = response.snapshot;
+        if (
+          pendingPlacement &&
+          (pendingPlacement.request.revision !== snapshot.state.revision ||
+            pendingPlacement.request.missionId !== snapshot.mission.id)
+        ) {
+          pendingPlacement = undefined;
+        }
       }
       if (previousStatus !== readStatus || previousRevision !== snapshot?.state.revision) render();
     },
     setSelection(value: PanelSelection | null) {
       if (selection?.requestId === value?.requestId) return;
       selection = value;
+      pendingPlacement = undefined;
       feedback = undefined;
       recentWord = undefined;
       render();
