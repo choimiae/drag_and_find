@@ -26,7 +26,8 @@ void initOptionsPage(document, {
     const opened = await browser.runtime.sendMessage({ type: 'game:open-panel', windowId });
     if (opened !== true) throw new Error('패널을 열 수 없습니다.');
   },
-  confirmReset: () => window.confirm('수집한 단어, 조합 중인 글자, 미션 진행을 모두 지울까요?'),
+  confirmReset: () =>
+    window.confirm('수집한 단어와 모지, 조합 중인 글자, 미션 진행을 모두 지울까요?'),
   resetGame: async () => {
     const state = (await browser.storage.local.get(GAME_STATE_KEY))[GAME_STATE_KEY];
     const revision = isRecord(state) && isRevision(state.revision) ? state.revision : 0;

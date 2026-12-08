@@ -8,7 +8,8 @@ import type {
   GameState,
   WordStatus,
 } from './messages';
-import { dictionaryUrl, MISSIONS } from './missions';
+import { dictionaryUrl } from './dictionary';
+import { MISSIONS } from './missions';
 import { getInitial, getSelectionActions } from './rules';
 
 function initialState(revision = 0): GameState {

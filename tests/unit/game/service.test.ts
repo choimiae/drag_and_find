@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getSelectionActions } from '../../../lib/game/rules';
 import { createGameService } from '../../../lib/game/service';
-import { MISSIONS, dictionaryUrl } from '../../../lib/game/missions';
+import { dictionaryUrl } from '../../../lib/game/dictionary';
+import { MISSIONS } from '../../../lib/game/missions';
 import { GAME_STATE_KEY } from '../../../lib/game/messages';
 import { memoryArea } from '../memory-area';
 

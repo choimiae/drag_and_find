@@ -5,14 +5,33 @@ declare const chrome: typeof import('wxt/browser').browser;
 test('수집한 모지는 테마에 맞게 움직이고 모션 감소에서는 멈춘다', async ({
   page,
   extensionId,
+  serviceWorker,
 }, testInfo) => {
   await page.setViewportSize({ width: 378, height: 630 });
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   await page.getByRole('switch', { name: '초성 미션과 단어 수집' }).check();
+  await serviceWorker.evaluate(async () => {
+    const entries = [
+      ['first', ['경제', '기자', '과정']],
+      ['second', ['사과', '시간', '성공']],
+      ['third', ['애국가', '야구공', '양고기']],
+    ] as const;
+    await chrome.storage.local.set({
+      'game-state': {
+        schemaVersion: 1,
+        revision: 11,
+        missionId: 'third',
+        slots: [null, null, null],
+        words: entries.flatMap(([missionId, words]) =>
+          words.map((word) => ({ word, missionId, collectedAt: 1, method: 'composition' })),
+        ),
+      },
+    });
+  });
   await page.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await page.getByRole('button', { name: '스티커북', exact: true }).click();
   const motions = new Set<string>();
-  for (const theme of ['탐험 모지', '취미 모지', '휴식 모지', '일하는 모지', '특별한 모지']) {
+  for (const theme of ['탐험 모지', '취미 모지', '특별한 모지']) {
     await page.getByRole('button', { name: new RegExp(theme) }).click();
     const grid = page.getByRole('list', { name: '스티커 목록' });
     const collected = grid.getByRole('button');
@@ -28,7 +47,7 @@ test('수집한 모지는 테마에 맞게 움직이고 모션 감소에서는 �
     }
     await page.getByRole('button', { name: '전체 테마' }).click();
   }
-  expect(motions.size).toBe(15);
+  expect(motions.size).toBe(3);
   await page.getByRole('button', { name: /탐험 모지/ }).click();
   const sticker = page.getByRole('button', { name: '발견 모지' });
   await sticker.press('Enter');
@@ -56,7 +75,7 @@ test('모지 테마와 상세 화면을 오가고 기존 미션으로 돌아간�
   await page.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await page.getByRole('button', { name: '스티커북', exact: true }).click();
   await expect(page.getByRole('heading', { name: '모지 스티커북' })).toBeFocused();
-  await expect(page.getByText('수집한 스티커 15 / 36')).toBeVisible();
+  await expect(page.getByText('수집한 모지 0 / 36')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: '전체 수집 현황' })).toHaveAttribute(
     'max',
     '36',
@@ -74,17 +93,12 @@ test('모지 테마와 상세 화면을 오가고 기존 미션으로 돌아간�
   await expect(page.getByRole('heading', { name: '탐험 모지' })).toBeFocused();
   await expect(page.getByRole('progressbar', { name: '탐험 모지 수집 진행도' })).toHaveAttribute(
     'value',
-    '5',
+    '0',
   );
   await expect(page.getByRole('list', { name: '스티커 목록' }).getByRole('listitem')).toHaveCount(
     8,
   );
-  await expect(page.getByRole('img', { name: '미수집 스티커' })).toHaveCount(3);
-  await page
-    .locator('.moji-stickers img')
-    .evaluateAll((images) =>
-      Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
-    );
+  await expect(page.getByRole('img', { name: '미수집 스티커' })).toHaveCount(8);
   await page.screenshot({ path: testInfo.outputPath('moji-detail.png') });
   await page.setViewportSize({ width: 300, height: 630 });
   await page.emulateMedia({ colorScheme: 'dark' });

@@ -1,7 +1,9 @@
 import { getSelectionActions } from './rules';
 import dictionary from './data/meanings.json';
-import type { GameRequest, GameResponse, GameSnapshot } from './messages';
+import type { GameRequest, GameResponse, GameSnapshot, GameState } from './messages';
 import type { PanelSelection } from './panel-selection';
+import { getMissionReward } from '../stickerbook/data';
+import { createMojiImage } from '../stickerbook/view';
 
 const meanings: Readonly<Record<string, readonly { definition: string; example?: string }[]>> =
   dictionary.entries;
@@ -115,6 +117,10 @@ export const GAME_PANEL_CSS = `
   border: 1px solid var(--dnf-accent-line);
 }
 .game-panel .game-completion h3 { color: var(--dnf-tag-text); font-size: 15px; }
+.game-panel .game-reward { display: flex; align-items: center; gap: 10px; padding: 8px; }
+.game-panel .game-reward .moji-image { width: 52px; height: 52px; flex: none; }
+.game-panel .game-reward-copy { display: grid; justify-items: start; gap: 4px; }
+.game-panel .game-reward-name { color: var(--dnf-text); font-size: 13px; font-weight: 700; }
 .game-panel .game-next {
   width: 100%; min-height: 38px; margin-top: 7px; padding: 7px 10px;
   border-color: var(--dnf-tag-text); background: var(--dnf-tag-text); color: var(--dnf-surface);
@@ -140,6 +146,7 @@ export function createGamePanelView(
   root: HTMLElement,
   send: (request: GameRequest) => Promise<GameResponse>,
   refresh: () => void,
+  openReward?: (art: number, state: GameState) => void,
 ) {
   const doc = root.ownerDocument;
   root.className = 'game-panel';
@@ -227,8 +234,11 @@ export function createGamePanelView(
       });
       return;
     }
-    if (recentWord && snapshot?.complete && snapshot.hasNext) {
-      root.querySelector<HTMLElement>('.game-next')?.focus({ preventScroll: true });
+    if (recentWord && snapshot?.complete) {
+      const action = root.querySelector<HTMLElement>(
+        snapshot.hasNext ? '.game-next' : '.game-reward button',
+      );
+      action?.focus({ preventScroll: true });
     } else if (feedback) {
       root.querySelector<HTMLElement>('.game-result')?.focus({ preventScroll: true });
     }
@@ -464,6 +474,17 @@ export function createGamePanelView(
       ? current.mission.initials.join('') + ' 미션을 완료했어요.'
       : '모든 미션을 완료했어요.';
     completion.append(el('h3', title));
+    const reward = getMissionReward(current.mission.id);
+    if (reward && openReward) {
+      const card = el('div', undefined, 'game-reward');
+      const copy = el('div', undefined, 'game-reward-copy');
+      copy.append(
+        el('p', `${reward.name}를 얻었어요!`, 'game-reward-name'),
+        button('스티커북에서 보기', () => openReward(reward.art, current.state)),
+      );
+      card.append(createMojiImage(doc, reward.art), copy);
+      completion.append(card);
+    }
     if (!current.hasNext) return completion;
     if (current.state.slots.some(Boolean)) {
       completion.append(el('p', '다음 미션을 시작하면 담아 둔 글자 칸을 비워요.', 'game-hint'));

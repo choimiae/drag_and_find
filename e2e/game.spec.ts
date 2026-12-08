@@ -21,7 +21,7 @@ test('설정에서 시작해 모든 미션을 완료하고 수집한 단어의 �
   page,
   context,
   extensionId,
-}) => {
+}, testInfo) => {
   test.slow();
   let lookups = 0;
   let analytics = 0;
@@ -150,11 +150,28 @@ test('설정에서 시작해 모든 미션을 완료하고 수집한 단어의 �
   const next = panel.getByRole('button', { name: '다음 미션 시작' });
   const completion = panel.locator('.game-completion');
   await expect(completion).toContainText('ㄱㅈ 미션을 완료했어요.');
+  await expect(completion).toContainText('발견 모지');
   await expect(panel.locator('.game-composition')).toBeHidden();
   await expect(next).toBeFocused();
   const completionTitle = await completion.getByRole('heading').boundingBox();
   const nextButton = await next.boundingBox();
   expect(nextButton!.y - (completionTitle!.y + completionTitle!.height)).toBeGreaterThanOrEqual(8);
+  await panel.setViewportSize({ width: 378, height: 720 });
+  await panel.locator('.game-reward img').evaluate((img: HTMLImageElement) => img.decode());
+  await panel.screenshot({ path: testInfo.outputPath('moji-reward.png'), fullPage: true });
+  await panel.getByRole('button', { name: '스티커북에서 보기' }).click();
+  await expect(panel.getByRole('heading', { name: '탐험 모지' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: '발견 모지', exact: true })).toBeVisible();
+  await expect(panel.getByRole('progressbar', { name: '탐험 모지 수집 진행도' })).toHaveAttribute(
+    'value',
+    '1',
+  );
+  await panel
+    .getByRole('button', { name: '발견 모지', exact: true })
+    .locator('img')
+    .evaluate((img: HTMLImageElement) => img.decode());
+  await panel.screenshot({ path: testInfo.outputPath('moji-reward-detail.png'), fullPage: true });
+  await panel.getByRole('button', { name: '미션으로 돌아가기' }).click();
   await next.click();
   for (const word of ['사과', '시간', '성공']) {
     await send(second, word);
@@ -162,6 +179,7 @@ test('설정에서 시작해 모든 미션을 완료하고 수집한 단어의 �
     await panel.getByRole('button', { name: word + ' 수집', exact: true }).click();
   }
   await expect(panel.getByText('ㅅㄱ 미션을 완료했어요.')).toBeVisible();
+  await expect(panel.getByText('그림 모지를 얻었어요!')).toBeVisible();
   await next.click();
   await expect(panel.getByRole('heading', { name: 'ㅇㄱㄱ 미션' })).toBeVisible();
   await send(second, '애국가');
@@ -206,6 +224,14 @@ test('설정에서 시작해 모든 미션을 완료하고 수집한 단어의 �
     'href',
     'https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=61280',
   );
+  await panel.getByRole('button', { name: '스티커북에서 보기' }).click();
+  await expect(panel.getByRole('button', { name: '반짝 모지', exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: '전체 테마' }).click();
+  await expect(panel.getByText('수집한 모지 3 / 36')).toBeVisible();
+  const confirmReset = options.waitForEvent('dialog').then((dialog) => dialog.accept());
+  await options.getByRole('button', { name: '수집 기록 초기화' }).click();
+  await confirmReset;
+  await expect(panel.getByText('수집한 모지 0 / 36')).toBeVisible();
   expect(lookups).toBe(0);
 });
 

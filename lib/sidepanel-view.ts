@@ -11,6 +11,8 @@ export interface SidepanelView {
   showSelection(selection: string): void;
   gameRoot: HTMLElement;
   showGame(): void;
+  showStickerbook(rewardArt?: number): void;
+  setEarnedMoji(artIds: readonly number[]): void;
   setGameAvailable(enabled: boolean): void;
   setTheme(theme: ThemeSetting): void;
   isStickerbookOpen(): boolean;
@@ -53,10 +55,16 @@ export function createSidepanelView(
   stickerNav.className = 'panel-game-nav';
   stickerNav.textContent = '스티커북';
   stickerNav.hidden = true;
-  stickerNav.addEventListener('click', showStickerbook);
+  stickerNav.addEventListener('click', () => showStickerbook());
   const stickerRoot = doc.createElement('section');
   stickerRoot.hidden = true;
-  const openStickerList = createStickerbook(stickerRoot, showLookup);
+  const stickerbook = createStickerbook(stickerRoot, showLookup, () => {
+    showGame();
+    (
+      gameRoot.querySelector<HTMLElement>('.game-next') ??
+      gameRoot.querySelector<HTMLElement>('.game-reward button')
+    )?.focus();
+  });
   shadow.append(style, gameNav, stickerNav, empty, gameRoot, stickerRoot);
   doc.body.append(host);
 
@@ -92,13 +100,13 @@ export function createSidepanelView(
     gameRoot.hidden = false;
   }
 
-  function showStickerbook(): void {
+  function showStickerbook(rewardArt?: number): void {
     if (!gameAvailable) return;
     resetLookup();
     screen = 'stickerbook';
     empty.hidden = gameNav.hidden = stickerNav.hidden = gameRoot.hidden = true;
     stickerRoot.hidden = false;
-    openStickerList();
+    stickerbook.open(rewardArt);
   }
 
   function showLookup(): void {
@@ -174,6 +182,8 @@ export function createSidepanelView(
     },
     gameRoot,
     showGame,
+    showStickerbook,
+    setEarnedMoji: stickerbook.setEarnedMoji,
     setGameAvailable(enabled) {
       if (gameAvailable === enabled) return;
       gameAvailable = enabled;

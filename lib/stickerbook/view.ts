@@ -10,11 +10,27 @@ const assets = import.meta.glob<string>(
 );
 
 const total = MOJI_THEMES.reduce((sum, theme) => sum + theme.total, 0);
-const collected = MOJI_THEMES.reduce((sum, theme) => sum + theme.collected.length, 0);
 
-export function createStickerbook(root: HTMLElement, openLookup: () => void): () => void {
+export function createMojiImage(doc: Document, art: number): HTMLImageElement {
+  const url = assets[`../../docs/design/characters/exports/reference-sticker-${art}.png`];
+  if (!url) throw new Error(`모지 스티커 이미지가 없습니다 (${art}).`);
+  const node = doc.createElement('img');
+  node.className = 'moji-image';
+  node.alt = '';
+  node.src = url;
+  return node;
+}
+
+export function createStickerbook(
+  root: HTMLElement,
+  openLookup: () => void,
+  openMission: () => void,
+) {
   const doc = root.ownerDocument;
   const reducedMotion = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
+  let earned = new Set<number>();
+  let currentTheme: StickerTheme | undefined;
+  let fromMission = false;
 
   function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -33,15 +49,6 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void): ()
     return node;
   }
 
-  function image(art: number) {
-    const url = assets[`../../docs/design/characters/exports/reference-sticker-${art}.png`];
-    if (!url) throw new Error(`모지 스티커 이미지가 없습니다 (${art}).`);
-    const node = element('img', 'moji-image');
-    node.alt = '';
-    node.src = url;
-    return node;
-  }
-
   function progress(value: number, max: number, label: string) {
     const node = element('progress', 'moji-progress');
     node.max = max;
@@ -50,8 +57,8 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void): ()
     return node;
   }
 
-  function count(theme: StickerTheme) {
-    return element('span', 'moji-count', `${theme.collected.length} / ${theme.total}`);
+  function count(theme: StickerTheme): number {
+    return theme.stickers.filter(({ art }) => earned.has(art)).length;
   }
 
   function percent(value: number, max: number) {
@@ -74,26 +81,28 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void): ()
   root.append(header, body);
 
   function showList(returnTo?: StickerTheme): void {
+    currentTheme = undefined;
+    const collected = earned.size;
     const intro = element('div', 'moji-intro');
     const heading = element('h1', 'moji-title', '모지 스티커북');
     heading.tabIndex = -1;
     const info = element('details', 'moji-info');
     const summary = element('summary', 'moji-info-button', 'i');
     summary.setAttribute('aria-label', '수집 현황 안내');
-    info.append(summary, element('p', 'moji-info-text', '예시 수집 현황이에요.'));
+    info.append(summary, element('p', 'moji-info-text', '초성 미션을 완료하면 모지를 얻어요.'));
     const introCopy = element('div', 'moji-intro-copy');
     const introTitle = element('div', 'moji-intro-title');
     introTitle.append(heading, info);
     introCopy.append(
       introTitle,
-      element('p', 'moji-description', '모지와 함께 스티커를 모아보세요!'),
+      element('p', 'moji-description', '초성 미션을 완료하고 모지를 모아보세요!'),
     );
-    intro.append(introCopy, image(1));
+    intro.append(introCopy, createMojiImage(doc, 1));
     const overview = element('div', 'moji-overview');
     const overviewTitle = element('div', 'moji-overview-title');
     const overviewCount = element('span', 'moji-overview-count');
     overviewCount.append(
-      element('span', 'moji-count', `수집한 스티커 ${collected} / ${total}`),
+      element('span', 'moji-count', `수집한 모지 ${collected} / ${total}`),
       percent(collected, total),
     );
     overviewTitle.append(element('strong', '', '전체 수집 현황'), overviewCount);
@@ -108,15 +117,19 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void): ()
       row.addEventListener('click', () => showTheme(theme));
       const summary = element('span', 'moji-theme-summary');
       const meter = element('span', 'moji-meter');
-      meter.append(count(theme), percent(theme.collected.length, theme.total));
+      const collectedInTheme = count(theme);
+      meter.append(
+        element('span', 'moji-count', `${collectedInTheme} / ${theme.total}`),
+        percent(collectedInTheme, theme.total),
+      );
       summary.append(
         element('strong', 'moji-theme-name', theme.name),
         element('span', 'moji-description', theme.description),
         meter,
-        progress(theme.collected.length, theme.total, `${theme.name} 수집 진행도`),
+        progress(collectedInTheme, theme.total, `${theme.name} 수집 진행도`),
       );
       const cover = element('span', 'moji-theme-cover');
-      cover.append(image(theme.cover));
+      cover.append(createMojiImage(doc, theme.cover));
       row.append(cover, summary);
       item.append(row);
       list.append(item);
@@ -126,26 +139,35 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void): ()
   }
 
   function showTheme(theme: StickerTheme): void {
+    currentTheme = theme;
+    const nav = element('div', 'moji-detail-nav');
     const back = button('moji-back', '전체 테마');
     back.addEventListener('click', () => showList(theme));
+    nav.append(back);
+    if (fromMission) {
+      const mission = button('moji-return', '미션으로 돌아가기');
+      mission.addEventListener('click', openMission);
+      nav.append(mission);
+    }
     const intro = element('div', 'moji-detail');
     const summary = element('div', 'moji-detail-summary');
     const heading = element('h1', 'moji-title', theme.name);
     heading.tabIndex = -1;
+    const collectedInTheme = count(theme);
     summary.append(
       heading,
-      count(theme),
-      progress(theme.collected.length, theme.total, `${theme.name} 수집 진행도`),
+      element('span', 'moji-count', `${collectedInTheme} / ${theme.total}`),
+      progress(collectedInTheme, theme.total, `${theme.name} 수집 진행도`),
     );
-    intro.append(image(theme.cover), summary);
+    intro.append(createMojiImage(doc, theme.cover), summary);
     const list = element('ul', 'moji-stickers');
     list.setAttribute('aria-label', '스티커 목록');
     for (let index = 0; index < theme.total; index++) {
       const item = element('li', 'moji-sticker');
-      const sticker = theme.collected[index];
-      if (sticker) {
+      const sticker = theme.stickers[index];
+      if (sticker && earned.has(sticker.art)) {
         const control = button('moji-sticker-play');
-        const artwork = image(sticker.art);
+        const artwork = createMojiImage(doc, sticker.art);
         control.dataset.art = String(sticker.art);
         control.append(artwork, element('span', 'moji-sticker-name', sticker.name));
         function play() {
@@ -173,9 +195,25 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void): ()
       }
       list.append(item);
     }
-    body.replaceChildren(back, intro, list);
+    body.replaceChildren(nav, intro, list);
     heading.focus();
   }
 
-  return () => showList();
+  return {
+    open(rewardArt?: number) {
+      fromMission = rewardArt !== undefined;
+      const theme = MOJI_THEMES.find(({ stickers }) =>
+        stickers.some(({ art }) => art === rewardArt),
+      );
+      if (theme) showTheme(theme);
+      else showList();
+    },
+    setEarnedMoji(artIds: readonly number[]) {
+      if (artIds.length === earned.size && artIds.every((art) => earned.has(art))) return;
+      earned = new Set(artIds);
+      if (root.hidden) return;
+      if (currentTheme) showTheme(currentTheme);
+      else showList();
+    },
+  };
 }

@@ -50,6 +50,8 @@ export const STICKERBOOK_CSS = `
 .moji-progress::-webkit-progress-value { border-radius: 999px; background: var(--dnf-accent); }
 .moji-back { display: inline-flex; align-items: center; gap: 7px; padding: 2px 4px; border: 0; background: transparent; color: var(--dnf-accent) !important; }
 .moji-back::before { content: ''; width: 7px; height: 7px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.moji-detail-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; }
+.moji-return { border: 0; padding: 2px 4px; background: transparent; color: var(--dnf-accent) !important; }
 .moji-detail { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; align-items: center; margin: 8px 4px 14px; }
 .moji-detail > .moji-image { height: 68px; }
 .moji-detail-summary { display: grid; gap: 5px; }

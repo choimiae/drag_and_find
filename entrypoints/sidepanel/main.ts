@@ -4,7 +4,7 @@ import { createLookupClient } from '../../lib/lookup/client';
 import { SETTINGS_KEY, loadSettings, parseSettings, type Settings } from '../../lib/settings';
 import { createSidepanelView } from '../../lib/sidepanel-view';
 import { createGameClient } from '../../lib/game/client';
-import { GAME_STATE_KEY } from '../../lib/game/messages';
+import { GAME_STATE_KEY, type GameState } from '../../lib/game/messages';
 import {
   gamePanelSelectionKey,
   readPanelSelection,
@@ -12,6 +12,7 @@ import {
 } from '../../lib/game/panel-selection';
 import { createGamePanelView } from '../../lib/game/panel-view';
 import { panelIntentKey, readPanelIntent, type PanelIntent } from '../../lib/panel-intent';
+import { getEarnedMoji } from '../../lib/stickerbook/data';
 
 const view = createSidepanelView(
   document,
@@ -24,7 +25,15 @@ let storageRevision = 0;
 let activationRevision = 0;
 const panelWindowId = browser.windows.getCurrent().then((current) => current.id);
 const game = createGameClient((message) => browser.runtime.sendMessage(message));
-const gameView = createGamePanelView(view.gameRoot, game, () => void refreshGame());
+const gameView = createGamePanelView(
+  view.gameRoot,
+  game,
+  () => void refreshGame(),
+  (art, state) => {
+    updateStickerbook(state);
+    view.showStickerbook(art);
+  },
+);
 let gameEnabled = false;
 let pendingSelection: PanelSelection | null = null;
 let focusGameSelection = false;
@@ -33,6 +42,13 @@ let sessionRevision = 0;
 let settingsRevision = 0;
 let intent: PanelIntent | null = null;
 let initialized = false;
+let stickerbookRevision = -1;
+
+function updateStickerbook(state: GameState): void {
+  if (state.revision <= stickerbookRevision) return;
+  stickerbookRevision = state.revision;
+  view.setEarnedMoji(getEarnedMoji(state.words));
+}
 
 async function refreshGame(): Promise<void> {
   if (!gameEnabled) return;
@@ -40,6 +56,7 @@ async function refreshGame(): Promise<void> {
   const result = await game({ type: 'game:get' });
   if (!gameEnabled || revision !== gameReadRevision) return;
   gameView.update(result);
+  if (result.snapshot) updateStickerbook(result.snapshot.state);
   if (focusGameSelection && result.snapshot) {
     focusGameSelection = false;
     gameView.focusSelection();
