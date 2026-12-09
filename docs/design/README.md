@@ -12,6 +12,7 @@
 
 ## 검토 중인 화면 시안
 
+- 최신 모지 스티커북 브라우저 시안은 초성에 따른 자동 수집, 테마당 최대 네 장, 제자리에서 뒤집는 카드, 테마별 발견 단어 목록을 기준으로 한다. 실제 확장 구현 검수용 기준은 [수집 콘텐츠 검토안](../superpowers/plans/2026-12-09-moji-collection-content.md)에 있다. [378px 라이트 시안](mockups/moji-collection-light.png) · [300px 다크 시안](mockups/moji-collection-dark.png)
 - [단어 하나당 모지 하나](mockups/moji-discovery-word-preview.png)는 완성 단어를 주웠을 때의 웹페이지 발견 카드와 스티커북의 `방금 발견` 표시를 동시에 보여 주는 브라우저 시안이다. 적용 범위와 확인 후 표시가 사라지는 기준은 [개편 검토안](../superpowers/plans/2026-12-08-moji-exploration.md)에 있다.
 
 ## 기존 화면 캡처

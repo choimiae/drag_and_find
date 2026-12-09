@@ -52,3 +52,4 @@
 - 요청의 ChatGPT 공유 링크는 직접 열람이 되지 않아 [목록·상세 승인 시안](../../design/mockups/moji-stickerbook-approved.jpg)과 [2열 목록 승인 시안](../../design/mockups/moji-stickerbook-grid-approved.jpg)을 로컬에서 확인했다. 두 번째 시안의 참고 범위는 2열 배치와 전체 수집 영역이다. 기존 캐릭터와 패널 톤은 현재 디자인 기준을 따른다.
 - [캐릭터 원본 시트](../../design/characters/sticker-character-sheet.jpg)와 [투명 PNG 15개](../../design/characters/exports/)가 있다. 36칸 중 21칸에는 개별 캐릭터 PNG가 없고, 기획상 보상 조건이 현재 연결된 슬롯은 3개다. 기존 자산으로 첫 탐험과 보상 흐름을 검수할 수 있다. 미수집에는 기존 물음표 스타일을 쓸 수 있으며, 캐릭터별 실루엣을 쓰려면 해당 원본으로 상태별 자산을 확보해야 한다.
 - 웹페이지 발견 카드와 테마의 새 슬롯 표시를 브라우저 시안에서 확인했다. [디자인 자료 목록](../../design/README.md)에 현재 확장 화면과 개편 시안을 함께 기록한다.
+- 완성 단어 수집의 확장 적용과 그 이후의 특별·숨김 보상 및 발견 기록은 [수집 콘텐츠 확장 검토안](2026-12-09-moji-collection-content.md)에서 다룬다.
