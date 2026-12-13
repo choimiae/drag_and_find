@@ -257,6 +257,39 @@ try {
   await page.waitForTimeout(SETTLE_MS);
   await page.screenshot({ path: outputPath('screenshot-4.png') });
 
+  // 수집 기록을 실제 확장에 저장하고 두 화면을 같은 패널 폭으로 캡처한다.
+  await page.evaluate(async () => {
+    for (const text of ['강', '기술', '가능성']) {
+      const result = await globalThis.chrome.runtime.sendMessage({ type: 'moji:collect', text });
+      if (result?.status !== 'ok') throw new Error(`스티커 캡처용 단어 수집 실패: ${text}`);
+    }
+    const { id: windowId } = await globalThis.chrome.windows.getCurrent();
+    await globalThis.chrome.storage.session.set({
+      [`panel-intent:${windowId}`]: { kind: 'game', requestId: globalThis.crypto.randomUUID() },
+    });
+  });
+  await page.setViewportSize({ width: 420, height: 744 });
+  await page.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  const theme = page.getByRole('button', { name: /탐험 모지/ });
+  await theme.waitFor();
+  const themeList = await page.screenshot();
+  await theme.click();
+  await page.getByRole('heading', { name: '탐험 모지' }).waitFor();
+  const themeDetail = await page.screenshot();
+
+  await page.setViewportSize(SCREENSHOT_SIZE);
+  const panelImage = (buffer, alt) =>
+    `<img width="420" height="744" src="data:image/png;base64,${buffer.toString('base64')}" alt="${alt}">`;
+  await page.setContent(`<!doctype html><html lang="ko"><style>
+    body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+      gap: 44px; background: #eef2f7; }
+    img { border: 1px solid #e3e6ea; border-radius: 12px; }
+  </style><body>
+    ${panelImage(themeList, '모지 스티커북 테마 목록')}
+    ${panelImage(themeDetail, '탐험 모지 테마 상세')}
+  </body></html>`);
+  await page.screenshot({ path: outputPath('screenshot-5.png') });
+
   await page.setViewportSize(PROMO_SIZE);
   await page.setContent(PROMO_HTML);
   await page.waitForTimeout(SETTLE_MS);

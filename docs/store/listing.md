@@ -140,5 +140,6 @@ https://github.com/choimiae/drag_and_find/blob/main/PRIVACY.md?plain=1
 | 스크린샷 2 | `docs/store/images/screenshot-2.png` (1280×800) |
 | 스크린샷 3 | `docs/store/images/screenshot-3.png` (1280×800) |
 | 스크린샷 4 | `docs/store/images/screenshot-4.png` (1280×800) |
+| 스크린샷 5 · 모지 스티커북 목록과 상세 | `docs/store/images/screenshot-5.png` (1280×800) |
 | 작은 홍보 이미지 | `docs/store/images/promo-small.png` (440×280) |
 | 스토어 아이콘 | 패키지 안의 `icon/128.png`를 자동으로 사용 |

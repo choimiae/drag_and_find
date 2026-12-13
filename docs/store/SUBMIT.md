@@ -29,7 +29,7 @@ Worker 변경 사항도 이번 배포에 포함된다면 `pnpm exec wrangler dep
 WXT_LOOKUP_API_URL=https://drag-and-find-lookup.maestro001220.workers.dev pnpm zip
 ```
 
-ZIP 파일은 `.output/` 폴더에 `drag-and-find-1.0.6-chrome.zip` 같은 이름으로 생깁니다(버전이 이름에 들어갑니다). ZIP 안의 `manifest.json`에서 버전과 Worker·위키백과 호스트 권한을 확인합니다.
+ZIP 파일은 `.output/` 폴더에 `drag-and-find-1.0.7-chrome.zip` 같은 이름으로 생깁니다(버전이 이름에 들어갑니다). ZIP 안의 `manifest.json`에서 버전과 Worker·위키백과 호스트 권한을 확인합니다.
 
 ## 3. 새 항목 만들고 올리기
 
@@ -41,7 +41,7 @@ ZIP 파일은 `.output/` 폴더에 `drag-and-find-1.0.6-chrome.zip` 같은 이�
 
 `docs/store/listing.md`의 "기본 정보"와 "자세한 설명"을 각 칸에 붙여넣습니다. 이어서 `docs/store/images/` 폴더의 파일을 올립니다.
 
-- 스크린샷: `screenshot-1.png` ~ `screenshot-4.png`
+- 스크린샷: `screenshot-1.png` ~ `screenshot-5.png`
 - 작은 홍보 이미지: `promo-small.png`
 - 카테고리와 언어(한국어)를 고르고, 홈페이지·지원 URL을 입력합니다.
 
