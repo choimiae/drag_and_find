@@ -3,16 +3,16 @@ import { checkSelection } from './selection';
 import { DEFAULT_SETTINGS, type ThemeSetting } from './settings';
 import { renderCard, type CardState } from './ui/card';
 import { OVERLAY_CSS } from './ui/styles';
-import { GAME_PANEL_CSS } from './game/panel-view';
-import { createStickerbook } from './stickerbook/view';
+import type { Discovery } from './stickerbook/collection';
+import { createMojiImage, createStickerbook } from './stickerbook/view';
 import { STICKERBOOK_CSS } from './stickerbook/styles';
+import type { TabLookupResult } from './context-lookup';
 
 export interface SidepanelView {
   showSelection(selection: string): void;
-  gameRoot: HTMLElement;
-  showGame(): void;
+  showLookupResult(lookup: TabLookupResult): void;
   showStickerbook(rewardArt?: number): void;
-  setEarnedMoji(artIds: readonly number[]): void;
+  setDiscoveries(records: readonly Discovery[]): void;
   setGameAvailable(enabled: boolean): void;
   setTheme(theme: ThemeSetting): void;
   isStickerbookOpen(): boolean;
@@ -30,49 +30,29 @@ export function createSidepanelView(
   const shadow = host.attachShadow({ mode: 'open' });
   const style = doc.createElement('style');
   style.textContent = `${OVERLAY_CSS}
-    ${GAME_PANEL_CSS}
     ${STICKERBOOK_CSS}
     :host { display: block; min-height: 100vh; box-sizing: border-box; padding: 12px; background: var(--dnf-surface-alt); }
     .card { position: static; width: 100%; max-height: calc(100vh - 24px); box-shadow: none; }
-    .empty { color: var(--dnf-muted); padding: 16px 4px; font-size: 13px; }
+    .empty:not([hidden]) { display: grid; justify-items: center; gap: 10px; margin: 0; padding: 28px 8px; color: var(--dnf-muted); font-size: 13px; line-height: 1.5; text-align: center; }
+    .empty > .moji-image { width: 50px; height: 50px; }
   `;
   const empty = doc.createElement('p');
   empty.className = 'empty';
-  empty.textContent = 'PDF에서 단어를 선택한 뒤 우클릭하여 찾아보세요.';
+  empty.append(createMojiImage(doc, 1), '단어를 찾아보면 여기에 뜻이 표시돼요.');
   const card = doc.createElement('section');
   card.className = 'card';
   card.dataset.role = 'card';
-  const gameRoot = doc.createElement('div');
-  gameRoot.hidden = true;
-  const gameNav = doc.createElement('button');
-  gameNav.type = 'button';
-  gameNav.className = 'panel-game-nav';
-  gameNav.textContent = '미션으로 돌아가기';
-  gameNav.hidden = true;
-  gameNav.addEventListener('click', showGame);
-  const stickerNav = doc.createElement('button');
-  stickerNav.type = 'button';
-  stickerNav.className = 'panel-game-nav';
-  stickerNav.textContent = '스티커북';
-  stickerNav.hidden = true;
-  stickerNav.addEventListener('click', () => showStickerbook());
   const stickerRoot = doc.createElement('section');
   stickerRoot.hidden = true;
-  const stickerbook = createStickerbook(stickerRoot, showLookup, () => {
-    showGame();
-    (
-      gameRoot.querySelector<HTMLElement>('.game-next') ??
-      gameRoot.querySelector<HTMLElement>('.game-reward button')
-    )?.focus();
-  });
-  shadow.append(style, gameNav, stickerNav, empty, gameRoot, stickerRoot);
+  const stickerbook = createStickerbook(stickerRoot, showLookup, () => showStickerbook());
+  shadow.append(style, stickerRoot, empty);
   doc.body.append(host);
 
   let requestId = 0;
   let currentQuery = '';
   let meaningRoot: { query: string; result: LookupResult } | null = null;
   let gameAvailable = false;
-  let screen: 'context' | 'game' | 'stickerbook' = 'context';
+  let screen: 'context' | 'stickerbook' = 'context';
 
   function resetLookup(): void {
     requestId += 1;
@@ -83,47 +63,28 @@ export function createSidepanelView(
 
   function close(): void {
     resetLookup();
+    screen = 'context';
     empty.hidden = false;
-    gameNav.hidden = true;
-    stickerNav.hidden = true;
-    if (gameAvailable) showGame();
-  }
-
-  function showGame(): void {
-    if (!gameAvailable) return;
-    resetLookup();
-    screen = 'game';
-    empty.hidden = true;
-    gameNav.hidden = true;
-    stickerNav.hidden = false;
-    stickerRoot.hidden = true;
-    gameRoot.hidden = false;
+    stickerbook.setSelected(false);
   }
 
   function showStickerbook(rewardArt?: number): void {
     if (!gameAvailable) return;
     resetLookup();
     screen = 'stickerbook';
-    empty.hidden = gameNav.hidden = stickerNav.hidden = gameRoot.hidden = true;
+    empty.hidden = true;
     stickerRoot.hidden = false;
     stickerbook.open(rewardArt);
   }
 
   function showLookup(): void {
-    screen = 'context';
-    stickerRoot.hidden = true;
-    empty.hidden = false;
-    gameNav.hidden = stickerNav.hidden = !gameAvailable;
-    if (gameAvailable) gameNav.focus();
+    if (screen === 'stickerbook') close();
     onOpenLookup?.();
   }
 
   function show(query: string, state: CardState, isDetail = false): void {
     empty.hidden = true;
-    gameRoot.hidden = true;
-    stickerRoot.hidden = true;
-    gameNav.hidden = !gameAvailable;
-    stickerNav.hidden = !gameAvailable;
+    stickerbook.setSelected(false);
     if (!card.isConnected) shadow.append(card);
     renderCard(card, query, state, {
       onClose: close,
@@ -180,23 +141,22 @@ export function createSidepanelView(
       if (sameSelection && card.isConnected) return;
       void lookUp(check.query);
     },
-    gameRoot,
-    showGame,
+    showLookupResult({ query, result }) {
+      requestId += 1;
+      screen = 'context';
+      meaningRoot = null;
+      currentQuery = query;
+      show(query, { kind: 'result', result });
+    },
     showStickerbook,
-    setEarnedMoji: stickerbook.setEarnedMoji,
+    setDiscoveries: stickerbook.setRecords,
     setGameAvailable(enabled) {
       if (gameAvailable === enabled) return;
       gameAvailable = enabled;
-      if (enabled && !card.isConnected) showGame();
-      else if (!enabled && screen !== 'context') {
-        screen = 'context';
-        gameRoot.hidden = true;
-        stickerRoot.hidden = true;
-        close();
-      } else {
-        gameNav.hidden = !enabled || !card.isConnected;
-        stickerNav.hidden = !enabled || !card.isConnected;
-      }
+      stickerRoot.hidden = !enabled;
+      if (enabled && !card.isConnected) showStickerbook();
+      else if (!enabled && screen !== 'context') close();
+      else stickerbook.setSelected(false);
     },
     setTheme(theme) {
       host.dataset.theme = theme;

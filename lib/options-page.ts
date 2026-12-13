@@ -67,7 +67,7 @@ export async function initOptionsPage(doc: Document, deps: OptionsPageDeps): Pro
   try {
     session.applyLoaded(await loadSettings(deps.area));
   } catch {
-    // 읽기 실패 시 기본값을 그대로 쓴다.
+    session.applyLoaded(DEFAULT_SETTINGS);
   }
 
   try {
@@ -99,38 +99,46 @@ function createSettingsSession(
   let desired: Settings = DEFAULT_SETTINGS;
   let saved: Settings = DEFAULT_SETTINGS;
   let requested = 0;
-  let isChangedByUser = false;
+  let pendingLoadChanges: Partial<Settings> | null = {};
   let queue: Promise<void> = Promise.resolve();
+
+  function saveDesired() {
+    const snapshot = desired;
+    const sequence = ++requested;
+    queue = queue.then(() =>
+      saveSettings(area, snapshot).then(
+        () => {
+          saved = snapshot;
+          if (sequence === requested) render(desired);
+        },
+        () => {
+          // 더 새로운 저장이 대기 중이면 그쪽이 모든 필드를 담고 있으므로 되돌리지 않는다.
+          if (sequence !== requested) return;
+          desired = saved;
+          render(desired);
+        },
+      ),
+    );
+  }
 
   render(desired);
 
   return {
     update(patch) {
-      isChangedByUser = true;
       desired = { ...desired, ...patch };
-      const snapshot = desired;
-      const sequence = ++requested;
-      queue = queue.then(() =>
-        saveSettings(area, snapshot).then(
-          () => {
-            saved = snapshot;
-            if (sequence === requested) render(desired);
-          },
-          () => {
-            // 더 새로운 저장이 대기 중이면 그쪽이 모든 필드를 담고 있으므로 되돌리지 않는다.
-            if (sequence !== requested) return;
-            desired = saved;
-            render(desired);
-          },
-        ),
-      );
+      if (pendingLoadChanges) {
+        pendingLoadChanges = { ...pendingLoadChanges, ...patch };
+        return;
+      }
+      saveDesired();
     },
     applyLoaded(loaded) {
-      // 불러오는 중에 사용자가 이미 바꿨다면 그 값이 우선이다.
-      if (isChangedByUser) return;
+      const changes = pendingLoadChanges ?? {};
+      pendingLoadChanges = null;
       saved = loaded;
-      desired = loaded;
+      desired = { ...loaded, ...changes };
       render(desired);
+      if (Object.keys(changes).length) saveDesired();
     },
   };
 }

@@ -3,15 +3,16 @@ import type { LookupResult } from '../lookup/types';
 import { contextAroundRange } from './context';
 import { checkSelection, isInEditableContext } from '../selection';
 import type { CardState } from '../ui/card';
-import type { CardScroll, DocumentRect, Overlay } from '../ui/overlay';
+import type { CardScroll, CollectionFeedback, DocumentRect, Overlay } from '../ui/overlay';
 
 export interface ControllerDeps {
   win: Window;
   overlay: Overlay;
   requestLookup(query: string, context?: string): Promise<LookupResult>;
   isIconEnabled(): Promise<boolean>;
-  isGameEnabled?(): boolean;
-  openGamePanel?(query: string): Promise<boolean>;
+  isCollectionEnabled?(): boolean;
+  getPickupHintImage?(): Promise<string | undefined>;
+  collectWord?(query: string): Promise<CollectionFeedback>;
 }
 
 export interface Controller {
@@ -158,17 +159,15 @@ export function createController(deps: ControllerDeps): Controller {
       return;
     }
     const lookup = () => void lookUp(check.query, snapshot.anchor, snapshot.context);
-    const openPanel = deps.openGamePanel;
-    if (deps.isGameEnabled?.() && openPanel) {
-      overlay.showIcon(snapshot.anchor, lookup, async () => {
-        if (!deps.isGameEnabled?.()) return false;
-        const opened = await openPanel(check.query);
-        if (opened && selectionId === latestSelectionId) overlay.hideIcon();
-        return opened;
-      });
-    } else {
-      overlay.showIcon(snapshot.anchor, lookup);
-    }
+    const collect = deps.collectWord;
+    if (collect && deps.isCollectionEnabled?.()) {
+      overlay.showIcon(
+        snapshot.anchor,
+        lookup,
+        () => collect(check.query),
+        deps.getPickupHintImage,
+      );
+    } else overlay.showIcon(snapshot.anchor, lookup);
   }
 
   return {

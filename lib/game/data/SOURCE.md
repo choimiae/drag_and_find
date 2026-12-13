@@ -1,15 +1,14 @@
 # 단어 수집용 어휘 자료
 
-자료는 국립국어원의 한국어기초사전 2026년 11월 19일 전체 JSON 배포본에서 추렸다. 한글 두 음절의 명사 표제와 세 번째 미션에 맞는 세 음절 명사 표제의 어휘와 항목 번호를 추출했다. 같은 표기는 가장 작은 항목 번호로 합쳤다. 미션 데이터에는 해당 항목의 뜻풀이와 뜻마다 첫 번째 문장형 예문을 넣었다.
+자료는 국립국어원의 한국어기초사전 2026년 11월 19일 전체 JSON 배포본에서 추렸다. 기존 미션의 어휘와 함께 첫 초성이 `ㄱ`, `ㄴ`, `ㅅ`, `ㅇ`, `ㅈ`인 한글 명사 표제를 음절 수에 관계없이 수록한다. 같은 표기는 가장 작은 항목 번호로 합친다. 해당 표제어의 뜻풀이와 뜻마다 첫 번째 문장형 예문을 함께 담는다.
 
 - 출처: [국립국어원 한국어기초사전 전체 내려받기](https://krdict.korean.go.kr/download/downloadPopup)
 - 라이선스: [국립국어원 저작권 정책](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo) · [CC BY-SA 2.0 대한민국](https://creativecommons.org/licenses/by-sa/2.0/kr/)
 - 배포 자료: [lexicon.json](lexicon.json)과 [meanings.json](meanings.json)은 같은 CC BY-SA 2.0 대한민국 라이선스를 적용한다.
-- 추출 결과는 13,693개, JSON 287,896바이트다. 두 글자 `ㄱㅈ` 274개와 `ㅅㄱ` 209개, 세 글자 `ㅇㄱㄱ` 18개를 미션에서 사용한다. 자료가 명사로 분류한 `기상` 같은 전문 용어와 `서울`, `부산` 같은 고유명사도 포함된다.
-- 뜻풀이 데이터는 미션 표제어 501개의 뜻풀이 635개와 문장형 예문 631개를 담으며 JSON 140,000바이트다.
+- 전체 어휘는 22,140개다. 테마 초성에 해당하는 표제어 16,246개의 뜻풀이 19,631개와 문장형 예문 19,307개를 담는다.
 
 ```sh
-python3 scripts/build-game-lexicon.py <사전-전체-JSON.zip> lib/game/data/lexicon.json --meanings lib/game/data/meanings.json --mission ㄱㅈ --mission ㅅㄱ --mission ㅇㄱㄱ
+python3 scripts/build-game-lexicon.py <사전-전체-JSON.zip> lib/game/data/lexicon.json --meanings lib/game/data/meanings.json --mission ㄱㅈ --mission ㅅㄱ --mission ㅇㄱㄱ --initial ㄱ --initial ㄴ --initial ㅅ --initial ㅇ --initial ㅈ
 ```
 
 ## 미션 후보 확인

@@ -37,18 +37,19 @@ beforeEach(() => {
 });
 
 describe('initOptionsPage', () => {
-  it('미션은 직접 켜고, 수집 기록 초기화는 확인한 경우에만 요청한다', async () => {
+  it('단어 수집은 기본으로 켜고, 수집 기록 초기화는 확인한 경우에만 요청한다', async () => {
     const toggle = document.getElementById('game-enabled') as HTMLInputElement;
     const open = document.getElementById('open-game-panel') as HTMLButtonElement;
     let confirmed = false;
     const d = deps({ confirmReset: () => confirmed });
     await initOptionsPage(document, d);
-    expect(toggle.checked).toBe(false);
-    expect(open.disabled).toBe(true);
+    expect(toggle.checked).toBe(true);
+    expect(open.disabled).toBe(false);
+    open.click();
     toggle.click();
     await flush();
-    expect((await loadSettings(d.area)).gameEnabled).toBe(true);
-    open.click();
+    expect((await loadSettings(d.area)).gameEnabled).toBe(false);
+    expect(open.disabled).toBe(true);
     expect(d.openGamePanel).toHaveBeenCalledOnce();
     document.getElementById('reset-game')?.click();
     expect(d.resetGame).not.toHaveBeenCalled();
@@ -76,7 +77,7 @@ describe('initOptionsPage', () => {
     expect(await loadSettings(area)).toEqual({
       showIcon: false,
       theme: 'auto',
-      gameEnabled: false,
+      gameEnabled: true,
     });
   });
 
@@ -134,7 +135,7 @@ describe('initOptionsPage', () => {
     expect(await loadSettings(stored)).toEqual({
       showIcon: false,
       theme: 'auto',
-      gameEnabled: false,
+      gameEnabled: true,
     });
   });
 
@@ -169,7 +170,7 @@ describe('initOptionsPage', () => {
     expect(await loadSettings(area)).toEqual({
       showIcon: true,
       theme: 'auto',
-      gameEnabled: false,
+      gameEnabled: true,
     });
   });
 
@@ -281,7 +282,7 @@ describe('overlapping changes', () => {
     expect(await loadSettings(area)).toEqual({
       showIcon: false,
       theme: 'dark',
-      gameEnabled: false,
+      gameEnabled: true,
     });
   });
 
@@ -307,7 +308,7 @@ describe('overlapping changes', () => {
     expect(await loadSettings(stored)).toEqual({
       showIcon: false,
       theme: 'dark',
-      gameEnabled: false,
+      gameEnabled: true,
     });
   });
 
@@ -335,7 +336,7 @@ describe('overlapping changes', () => {
     expect(checkbox().checked).toBe(false);
     expect(await loadSettings(stored)).toEqual({
       showIcon: false,
-      theme: 'auto',
+      theme: 'light',
       gameEnabled: false,
     });
   });

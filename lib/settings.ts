@@ -11,7 +11,7 @@ export interface Settings {
   gameEnabled: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { showIcon: true, theme: 'auto', gameEnabled: false };
+export const DEFAULT_SETTINGS: Settings = { showIcon: true, theme: 'auto', gameEnabled: true };
 
 /** 카드 테마로 쓸 수 있는 값인지 확인한다. */
 export function isThemeSetting(value: unknown): value is ThemeSetting {
@@ -25,7 +25,7 @@ export function parseSettings(raw: unknown): Settings {
   return {
     showIcon: typeof showIcon === 'boolean' ? showIcon : DEFAULT_SETTINGS.showIcon,
     theme: isThemeSetting(theme) ? theme : DEFAULT_SETTINGS.theme,
-    gameEnabled: gameEnabled === true,
+    gameEnabled: typeof gameEnabled === 'boolean' ? gameEnabled : DEFAULT_SETTINGS.gameEnabled,
   };
 }
 

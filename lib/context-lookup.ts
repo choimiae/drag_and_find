@@ -1,3 +1,18 @@
+import type { LookupResult } from './lookup/types';
+import { isLookupResult, isRecord } from './messages';
+import { checkSelection, normalizeQuery, MAX_QUERY_LENGTH } from './selection';
+
+export interface TabLookupResult {
+  query: string;
+  result: LookupResult;
+}
+
+export function readTabLookupResult(value: unknown): TabLookupResult | undefined {
+  if (!isRecord(value) || typeof value.query !== 'string' || !isLookupResult(value.result)) return;
+  const selection = checkSelection(value.query);
+  if (selection.kind === 'ok') return { query: selection.query, result: value.result };
+}
+
 export interface ContextLookupDeps {
   openPanel(tabId: number): Promise<void>;
   saveSelection(tabId: number, selection: string): Promise<void>;
@@ -19,8 +34,6 @@ export function createContextLookupHandler(deps: ContextLookupDeps) {
     await Promise.all([saving, deps.openPanel(tabId)]);
   };
 }
-import { checkSelection, normalizeQuery, MAX_QUERY_LENGTH } from './selection';
-
 export const CONTEXT_LOOKUP_MENU_ID = 'lookup-selected-text';
 
 export function contextSelectionKey(tabId: number): string {

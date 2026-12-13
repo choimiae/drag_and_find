@@ -13,6 +13,7 @@ describe('settings', () => {
     expect(await loadSettings(memoryArea())).toEqual(DEFAULT_SETTINGS);
     expect(DEFAULT_SETTINGS.showIcon).toBe(true);
     expect(DEFAULT_SETTINGS.theme).toBe('auto');
+    expect(DEFAULT_SETTINGS.gameEnabled).toBe(true);
   });
 
   it('reads what was saved', async () => {
@@ -41,7 +42,7 @@ describe('theme', () => {
     expect(parseSettings({ showIcon: false, theme })).toEqual({
       showIcon: false,
       theme: 'auto',
-      gameEnabled: false,
+      gameEnabled: true,
     });
   });
 
@@ -49,7 +50,7 @@ describe('theme', () => {
     expect(parseSettings({ showIcon: false })).toEqual({
       showIcon: false,
       theme: 'auto',
-      gameEnabled: false,
+      gameEnabled: true,
     });
   });
 });

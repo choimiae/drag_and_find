@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract two-syllable nouns and longer mission words from the official KRDict JSON ZIP."""
+"""Extract nouns for legacy missions and first-initial themes from the KRDict JSON ZIP."""
 import argparse
 import json
 import re
@@ -25,7 +25,7 @@ def extract_entries(document):
                 if feat["att"] != "writtenForm":
                     continue
                 word = unicodedata.normalize("NFC", feat["val"])
-                if re.fullmatch(r"[가-힣]{2,3}", word):
+                if re.fullmatch(r"[가-힣]+", word):
                     yield word, identifier, entry
 
 
@@ -41,7 +41,7 @@ def extract_meanings(entry):
             continue
         meaning = {"definition": definition}
         for example in as_list(sense.get("SenseExample", [])):
-            fields = {feat["att"]: feat["val"].strip() for feat in as_list(example["feat"])}
+            fields = {feat["att"]: feat.get("val", "").strip() for feat in as_list(example["feat"])}
             if fields.get("type") == "문장" and fields.get("example"):
                 meaning["example"] = fields["example"]
                 break
@@ -64,9 +64,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--meanings", type=Path)
     parser.add_argument("--mission", action="append", default=[])
+    parser.add_argument("--initial", action="append", choices=list(INITIALS), default=[])
     args = parser.parse_args()
-    if bool(args.meanings) != bool(args.mission):
-        parser.error("--meanings and at least one --mission must be supplied together")
+    if bool(args.meanings) != bool(args.mission or args.initial):
+        parser.error("--meanings and at least one --mission or --initial must be supplied together")
     entries = {}
     meanings = {}
     with ZipFile(args.archive) as archive:
@@ -78,12 +79,13 @@ def main():
             with archive.open(name) as member:
                 for word, identifier, entry in extract_entries(json.load(member)):
                     initials = "".join(INITIALS[(ord(char) - 0xAC00) // 588] for char in word)
-                    if len(word) > 2 and initials not in args.mission:
+                    collectible = initials in args.mission or initials[0] in args.initial
+                    if len(word) != 2 and not collectible:
                         continue
                     if word in entries and entries[word] <= identifier:
                         continue
                     entries[word] = identifier
-                    if args.meanings and initials in args.mission:
+                    if args.meanings and collectible:
                         meanings[word] = extract_meanings(entry)
     if not entries:
         parser.error("no matching entries found")
@@ -91,7 +93,7 @@ def main():
     write_json(args.output, {**metadata, "entries": entries})
     if args.meanings:
         if not meanings or any(not value for value in meanings.values()):
-            parser.error("mission words must have definitions")
+            parser.error("collectible words must have definitions")
         write_json(args.meanings, {**metadata, "entries": meanings})
 
 

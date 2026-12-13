@@ -1,5 +1,6 @@
 export type PanelIntent =
-  { kind: 'game'; requestId: string } | { kind: 'lookup'; requestId: string; tabId: number };
+  | { kind: 'game'; requestId: string; art?: number }
+  | { kind: 'lookup'; requestId: string; tabId: number };
 
 export function panelIntentKey(windowId: number): string {
   return 'panel-intent:' + windowId;
@@ -15,7 +16,12 @@ export function readPanelIntent(input: unknown): PanelIntent | null {
   )
     return null;
   const { requestId } = input;
-  if (input.kind === 'game') return { kind: 'game', requestId };
+  if (input.kind === 'game')
+    return {
+      kind: 'game',
+      requestId,
+      ...('art' in input && typeof input.art === 'number' ? { art: input.art } : {}),
+    };
   if (input.kind === 'lookup' && 'tabId' in input && typeof input.tabId === 'number') {
     return { kind: 'lookup', requestId, tabId: input.tabId };
   }

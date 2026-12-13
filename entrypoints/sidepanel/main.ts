@@ -1,94 +1,64 @@
 import { browser } from 'wxt/browser';
-import { contextSelectionKey } from '../../lib/context-lookup';
+import { contextSelectionKey, readTabLookupResult } from '../../lib/context-lookup';
 import { createLookupClient } from '../../lib/lookup/client';
+import { panelIntentKey, readPanelIntent, type PanelIntent } from '../../lib/panel-intent';
 import { SETTINGS_KEY, loadSettings, parseSettings, type Settings } from '../../lib/settings';
 import { createSidepanelView } from '../../lib/sidepanel-view';
-import { createGameClient } from '../../lib/game/client';
-import { GAME_STATE_KEY, type GameState } from '../../lib/game/messages';
-import {
-  gamePanelSelectionKey,
-  readPanelSelection,
-  type PanelSelection,
-} from '../../lib/game/panel-selection';
-import { createGamePanelView } from '../../lib/game/panel-view';
-import { panelIntentKey, readPanelIntent, type PanelIntent } from '../../lib/panel-intent';
-import { getEarnedMoji } from '../../lib/stickerbook/data';
+import { COLLECTION_KEY, type CollectionResponse } from '../../lib/stickerbook/collection';
 
 const view = createSidepanelView(
   document,
   createLookupClient((message) => browser.runtime.sendMessage(message)),
   () => void loadSelection(activeTabId, true),
 );
-
+const panelWindowId = browser.windows.getCurrent().then((current) => current.id);
 let activeTabId: number | undefined;
 let storageRevision = 0;
 let activationRevision = 0;
-const panelWindowId = browser.windows.getCurrent().then((current) => current.id);
-const game = createGameClient((message) => browser.runtime.sendMessage(message));
-const gameView = createGamePanelView(
-  view.gameRoot,
-  game,
-  () => void refreshGame(),
-  (art, state) => {
-    updateStickerbook(state);
-    view.showStickerbook(art);
-  },
-);
-let gameEnabled = false;
-let pendingSelection: PanelSelection | null = null;
-let focusGameSelection = false;
-let gameReadRevision = 0;
-let sessionRevision = 0;
 let settingsRevision = 0;
+let collectionRevision = 0;
 let intent: PanelIntent | null = null;
+let gameEnabled = false;
 let initialized = false;
-let stickerbookRevision = -1;
 
-function updateStickerbook(state: GameState): void {
-  if (state.revision <= stickerbookRevision) return;
-  stickerbookRevision = state.revision;
-  view.setEarnedMoji(getEarnedMoji(state.words));
-}
-
-async function refreshGame(): Promise<void> {
+async function refreshCollection() {
   if (!gameEnabled) return;
-  const revision = ++gameReadRevision;
-  const result = await game({ type: 'game:get' });
-  if (!gameEnabled || revision !== gameReadRevision) return;
-  gameView.update(result);
-  if (result.snapshot) updateStickerbook(result.snapshot.state);
-  if (focusGameSelection && result.snapshot) {
-    focusGameSelection = false;
-    gameView.focusSelection();
+  const revision = ++collectionRevision;
+  const result: CollectionResponse | undefined = await browser.runtime
+    .sendMessage({ type: 'moji:get' })
+    .catch(() => undefined);
+  if (
+    gameEnabled &&
+    revision === collectionRevision &&
+    result?.status === 'ok' &&
+    'records' in result
+  ) {
+    view.setDiscoveries(result.records);
   }
 }
 
-function showGameIntent(): void {
-  if (!gameEnabled || intent?.kind !== 'game') return;
-  const selection = pendingSelection?.requestId === intent.requestId ? pendingSelection : null;
-  gameView.setSelection(selection);
-  view.showGame();
-  focusGameSelection = Boolean(selection);
-  void refreshGame();
-}
-
-function applySettings(settings: Settings): void {
+function applySettings(settings: Settings) {
   view.setTheme(settings.theme);
   if (gameEnabled === settings.gameEnabled) return;
   gameEnabled = settings.gameEnabled;
   view.setGameAvailable(gameEnabled);
-  gameView.setSelection(gameEnabled ? pendingSelection : null);
   if (gameEnabled) {
-    if (intent?.kind === 'game') showGameIntent();
-    else void refreshGame();
-  } else {
-    pendingSelection = null;
-    focusGameSelection = false;
-    gameReadRevision += 1;
-  }
+    if (intent?.kind === 'game') view.showStickerbook(intent.art);
+    void refreshCollection();
+  } else collectionRevision += 1;
 }
 
-async function loadSelection(tabId: number | undefined, keepEmpty = false): Promise<void> {
+function showStoredLookup(value: unknown, allowPageLookup = true) {
+  if (typeof value === 'string') {
+    view.showSelection(value);
+    return;
+  }
+  const lookup = readTabLookupResult(value);
+  if (lookup && allowPageLookup) view.showLookupResult(lookup);
+  else if (!lookup) view.clear();
+}
+
+async function loadSelection(tabId: number | undefined, keepEmpty = false) {
   activeTabId = tabId;
   if (tabId === undefined) {
     if (!keepEmpty) view.clear();
@@ -98,43 +68,27 @@ async function loadSelection(tabId: number | undefined, keepEmpty = false): Prom
   const key = contextSelectionKey(tabId);
   const stored = await browser.storage.session.get(key);
   if (tabId !== activeTabId || revision !== storageRevision) return;
-  const selection = stored[key];
-  if (typeof selection === 'string') view.showSelection(selection);
-  else if (!keepEmpty) view.clear();
+  if (keepEmpty && stored[key] === undefined) return;
+  showStoredLookup(stored[key]);
 }
 
 browser.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === 'session') {
     void panelWindowId.then((windowId) => {
       if (windowId === undefined) return;
-      const selectionChange = changes[gamePanelSelectionKey(windowId)];
       const intentChange = changes[panelIntentKey(windowId)];
-      if (selectionChange || intentChange) sessionRevision += 1;
-      if (selectionChange) {
-        pendingSelection = readPanelSelection(selectionChange.newValue);
-        gameView.setSelection(gameEnabled ? pendingSelection : null);
-      }
       if (intentChange) {
         storageRevision += 1;
         intent = readPanelIntent(intentChange.newValue);
-        if (intent?.kind === 'lookup') {
-          focusGameSelection = false;
-          void loadSelection(intent.tabId);
-        } else {
-          showGameIntent();
-        }
+        if (intent?.kind === 'lookup') void loadSelection(intent.tabId);
+        if (intent?.kind === 'game' && gameEnabled) view.showStickerbook(intent.art);
         return;
       }
-      if (selectionChange && pendingSelection?.requestId === intent?.requestId) showGameIntent();
-      // Earlier versions and test fixtures may set the tab-scoped string directly.
-      if (activeTabId === undefined || (gameEnabled && intent?.kind === 'game')) return;
+      if (activeTabId === undefined) return;
       const lookupChange = changes[contextSelectionKey(activeTabId)];
       if (lookupChange) {
-        sessionRevision += 1;
         storageRevision += 1;
-        focusGameSelection = false;
-        if (typeof lookupChange.newValue === 'string') view.showSelection(lookupChange.newValue);
-        else view.clear();
+        showStoredLookup(lookupChange.newValue, !view.isStickerbookOpen());
       }
     });
   }
@@ -142,15 +96,14 @@ browser.storage.onChanged.addListener((changes, areaName) => {
     settingsRevision += 1;
     applySettings(parseSettings(changes[SETTINGS_KEY].newValue));
   }
-  if (areaName === 'local' && changes[GAME_STATE_KEY]) void refreshGame();
+  if (areaName === 'local' && changes[COLLECTION_KEY]) void refreshCollection();
 });
 
 browser.tabs.onActivated.addListener(({ tabId, windowId }) => {
   void panelWindowId.then((currentWindowId) => {
     if (windowId !== currentWindowId) return;
     activationRevision += 1;
-    if (!initialized || view.isStickerbookOpen() || (gameEnabled && intent?.kind === 'game'))
-      activeTabId = tabId;
+    if (!initialized || view.isStickerbookOpen()) activeTabId = tabId;
     else void loadSelection(tabId);
   });
 });
@@ -164,20 +117,17 @@ const initialSettings = loadSettings(browser.storage.local).then(
 void panelWindowId.then(async (windowId) => {
   if (windowId === undefined) return;
   const revision = activationRevision;
-  const observedSession = sessionRevision;
-  const selectionKey = gamePanelSelectionKey(windowId);
-  const intentKey = panelIntentKey(windowId);
+  const observedSession = storageRevision;
+  const key = panelIntentKey(windowId);
   const [tabs, stored] = await Promise.all([
     browser.tabs.query({ active: true, windowId }),
-    browser.storage.session.get([selectionKey, intentKey]),
+    browser.storage.session.get(key),
     initialSettings,
   ]);
   if (revision === activationRevision) activeTabId ??= tabs[0]?.id;
   initialized = true;
-  if (observedSession !== sessionRevision) return;
-  intent = readPanelIntent(stored[intentKey]);
-  pendingSelection = readPanelSelection(stored[selectionKey]);
-  gameView.setSelection(gameEnabled ? pendingSelection : null);
-  if (gameEnabled && intent?.kind === 'game') showGameIntent();
-  else await loadSelection(activeTabId);
+  if (observedSession !== storageRevision) return;
+  intent = readPanelIntent(stored[key]);
+  if (gameEnabled && intent?.kind === 'game') view.showStickerbook(intent.art);
+  else await loadSelection(activeTabId ?? (intent?.kind === 'lookup' ? intent.tabId : undefined));
 });

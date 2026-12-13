@@ -39,6 +39,16 @@ describe('createSidepanelView', () => {
     expect(lookup).not.toHaveBeenCalled();
   });
 
+  it('renders an existing web result without making another lookup', () => {
+    const lookup = vi.fn(async () => FOUND);
+    const view = createSidepanelView(document, lookup);
+
+    view.showLookupResult({ query: '온보딩', result: FOUND });
+
+    expect(part('extract')?.textContent).toBe(FOUND.extract);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
   it('keeps the latest selection when an earlier request finishes late', async () => {
     let resolveFirst!: (result: LookupResult) => void;
     const lookup = vi
@@ -63,8 +73,8 @@ describe('createSidepanelView', () => {
     view.clear();
 
     expect(part('card')).toBeNull();
-    expect(document.querySelector('main')?.shadowRoot?.textContent).toContain(
-      'PDF에서 단어를 선택한 뒤',
-    );
+    const hint = document.querySelector('main')?.shadowRoot?.querySelector('.empty');
+    expect(hint?.textContent).toBe('단어를 찾아보면 여기에 뜻이 표시돼요.');
+    expect(hint?.querySelector('img')?.getAttribute('alt')).toBe('');
   });
 });

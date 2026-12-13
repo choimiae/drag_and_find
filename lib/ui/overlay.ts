@@ -26,8 +26,19 @@ export interface CardScroll {
   meanings: number;
 }
 
+export type CollectionFeedback = {
+  message: string;
+  reward?: { name: string; progress: string; image: string };
+  action?: { label: string; open: () => Promise<boolean> };
+};
+
 export interface Overlay {
-  showIcon(anchor: DocumentRect, onActivate: () => void, onCollect?: () => Promise<boolean>): void;
+  showIcon(
+    anchor: DocumentRect,
+    onActivate: () => void,
+    onCollect?: () => Promise<CollectionFeedback>,
+    getPickupHintImage?: () => Promise<string | undefined>,
+  ): void;
   hideIcon(): void;
   showCard(anchor: DocumentRect, query: string, state: CardState, handlers: CardHandlers): void;
   readCardScroll(): CardScroll;
@@ -56,6 +67,8 @@ export function createOverlay(doc: Document, win: Window): Overlay {
   shadow.append(style);
 
   let icon: HTMLElement | null = null;
+  let noticeTimer: number | undefined;
+  let pickupHintFinished = false;
   let card: HTMLElement | null = null;
   let cardAnchor: DocumentRect | null = null;
 
@@ -107,10 +120,73 @@ export function createOverlay(doc: Document, win: Window): Overlay {
     card.style.maxHeight = `${placement.maxHeight}px`;
   };
 
+  function hideIcon() {
+    win.clearTimeout(noticeTimer);
+    icon?.remove();
+    icon = null;
+  }
+
+  function showFeedback(anchor: DocumentRect, { message, reward, action }: CollectionFeedback) {
+    hideIcon();
+    const notice = doc.createElement('div');
+    notice.className = 'moji-discovery-notice';
+    const status = doc.createElement('div');
+    status.setAttribute('role', 'status');
+    const statusMessage = doc.createTextNode(message);
+    status.append(statusMessage);
+    notice.append(status);
+    if (reward) {
+      const image = doc.createElement('img');
+      image.src = reward.image;
+      image.alt = '';
+      const name = doc.createElement('strong');
+      name.textContent = reward.name;
+      const progress = doc.createElement('span');
+      progress.textContent = reward.progress;
+      status.prepend(image);
+      status.append(name, progress);
+    }
+    if (action) {
+      const open = doc.createElement('button');
+      open.type = 'button';
+      open.textContent = action.label;
+      open.addEventListener('click', async () => {
+        const opened = await action.open();
+        if (icon !== notice) return;
+        if (opened) hideIcon();
+        else statusMessage.data = '스티커북을 열지 못했어요.';
+      });
+      notice.append(open);
+    }
+    const close = doc.createElement('button');
+    close.type = 'button';
+    close.className = 'discovery-close';
+    close.setAttribute('aria-label', '발견 알림 닫기');
+    close.textContent = '×';
+    close.addEventListener('click', hideIcon);
+    notice.append(close);
+    shadow.append(notice);
+    icon = notice;
+    const position = computeCardPlacement(
+      toViewportRect(anchor),
+      { width: notice.offsetWidth, height: notice.offsetHeight },
+      viewport(),
+    );
+    place(notice, position.top, position.left);
+    const schedule = () => {
+      win.clearTimeout(noticeTimer);
+      noticeTimer = win.setTimeout(hideIcon, action ? 8500 : 4500);
+    };
+    notice.addEventListener('pointerenter', () => win.clearTimeout(noticeTimer));
+    notice.addEventListener('pointerleave', schedule);
+    notice.addEventListener('focusin', () => win.clearTimeout(noticeTimer));
+    schedule();
+  }
+
   return {
-    showIcon(anchor, onActivate, onCollect) {
+    showIcon(anchor, onActivate, onCollect, getPickupHintImage) {
       mount();
-      icon?.remove();
+      hideIcon();
       const button = doc.createElement('button');
       button.type = 'button';
       button.className = 'icon';
@@ -130,21 +206,34 @@ export function createOverlay(doc: Document, win: Window): Overlay {
       const collect = doc.createElement('button');
       collect.type = 'button';
       collect.className = 'collection-action';
-      collect.title = '선택한 글을 미션으로 보내기';
-      collect.append(collectIcon(doc), '줍기');
+      collect.append(collectIcon(doc), '단어 줍기');
       const status = doc.createElement('span');
       status.className = 'collection-action-status';
       status.setAttribute('role', 'status');
-      collect.addEventListener('click', async () => {
+      let hint: HTMLElement | undefined;
+      const dismissHint = () => {
+        hint?.remove();
+        collect.removeAttribute('aria-describedby');
+      };
+      collect.addEventListener('click', async (event) => {
+        pickupHintFinished = true;
+        dismissHint();
         collect.disabled = true;
         status.textContent = '';
         try {
-          if (await onCollect()) return;
+          const feedback = await onCollect();
+          if (icon === actions) {
+            if (event.detail === 0 && shadow.activeElement === collect) {
+              showFeedback(anchor, feedback);
+              icon?.querySelector('button')?.focus({ preventScroll: true });
+            } else showFeedback(anchor, feedback);
+          }
+          return;
         } catch {
           // Keep the same selection available to retry.
         }
         collect.disabled = false;
-        status.textContent = '패널을 열지 못했어요. 다시 시도해 주세요.';
+        status.textContent = '단어를 저장하지 못했어요. 다시 시도해 주세요.';
       });
       actions.append(button, collect, status);
       shadow.append(actions);
@@ -152,11 +241,52 @@ export function createOverlay(doc: Document, win: Window): Overlay {
       const rightLimit = view.scrollX + view.width - VIEWPORT_MARGIN - actions.offsetWidth;
       place(actions, position.top, Math.max(view.scrollX, Math.min(position.left, rightLimit)));
       icon = actions;
+      void getPickupHintImage?.()
+        .then((imageUrl) => {
+          if (!imageUrl || icon !== actions || pickupHintFinished) return;
+          pickupHintFinished = true;
+          hint = doc.createElement('div');
+          hint.className = 'collection-hint';
+          const moji = doc.createElement('img');
+          moji.src = imageUrl;
+          moji.alt = '';
+          const copy = doc.createElement('span');
+          copy.id = 'dnf-pickup-hint-copy';
+          copy.textContent = '단어를 주워 모지 스티커를 모아보세요!';
+          collect.setAttribute('aria-describedby', copy.id);
+          const close = doc.createElement('button');
+          close.type = 'button';
+          close.textContent = '×';
+          close.setAttribute('aria-label', '단어 줍기 안내 닫기');
+          close.addEventListener('click', (event) => {
+            dismissHint();
+            if (event.detail === 0) collect.focus({ preventScroll: true });
+          });
+          hint.append(moji, copy, close);
+          actions.append(hint);
+          const bounds = actions.getBoundingClientRect();
+          const pickupBounds = collect.getBoundingClientRect();
+          const roomBelow = win.innerHeight - pickupBounds.bottom - VIEWPORT_MARGIN;
+          const left = Math.max(
+            VIEWPORT_MARGIN,
+            Math.min(pickupBounds.left - 6, win.innerWidth - hint.offsetWidth - VIEWPORT_MARGIN),
+          );
+          const gap = 6;
+          const showAbove = roomBelow < hint.offsetHeight + gap && pickupBounds.top > roomBelow;
+          const top = showAbove
+            ? pickupBounds.top - hint.offsetHeight - gap
+            : pickupBounds.bottom + gap;
+          const pickupCenter = pickupBounds.left + pickupBounds.width / 2 - left;
+          hint.style.setProperty(
+            '--hint-tail-left',
+            `${Math.max(12, Math.min(pickupCenter, hint.offsetWidth - 12))}px`,
+          );
+          hint.classList.toggle('collection-hint-above', showAbove);
+          place(hint, top - bounds.top, left - bounds.left);
+        })
+        .catch(() => undefined);
     },
-    hideIcon() {
-      icon?.remove();
-      icon = null;
-    },
+    hideIcon,
     showCard(anchor, query, state, handlers) {
       mount();
       if (!card) {
