@@ -15,15 +15,15 @@
 
 ```
 WXT_LOOKUP_API_URL=https://drag-and-find-lookup.maestro001220.workers.dev pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
 pnpm format:check
 pnpm lint
 pnpm compile
 pnpm test
 pnpm test:e2e
-pnpm exec wrangler deploy --config worker/wrangler.jsonc
 ```
 
-Worker 배포 후 ZIP을 만듭니다. `pnpm zip`이 실제 `/lookup` 응답을 먼저 확인하며, 확인에 실패하면 ZIP을 만들지 않습니다.
+Worker 변경 사항도 이번 배포에 포함된다면 `pnpm exec wrangler deploy --config worker/wrangler.jsonc`로 먼저 반영합니다. 이어서 ZIP을 만듭니다. `pnpm zip`이 실제 `/lookup` 응답을 먼저 확인하며, 확인에 실패하면 ZIP을 만들지 않습니다.
 
 ```
 WXT_LOOKUP_API_URL=https://drag-and-find-lookup.maestro001220.workers.dev pnpm zip
@@ -73,11 +73,12 @@ ZIP 파일은 `.output/` 폴더에 `drag-and-find-1.0.6-chrome.zip` 같은 이�
 
 ## 9. 나중에 업데이트하기
 
-1. `package.json`의 `version`을 올립니다. 예: `1.0.0` → `1.0.1` (이전보다 커야 합니다).
-2. 2번의 검증과 Worker 배포를 마친 뒤 Worker 주소를 지정해 새 ZIP을 만듭니다.
-3. 대시보드의 해당 항목에서 새 패키지를 올리는 메뉴로 새 zip을 올리고, 심사에 제출합니다.
-4. 카드 모양이 바뀌었다면 `pnpm store:images`로 스크린샷을 다시 만들어 바꿔 올립니다.
-5. 기능이나 보내는 데이터가 바뀌었다면 `listing.md`·`PRIVACY.md`와 개인정보 보호 탭도 맞춰 고칩니다.
+1. 대시보드에 올라간 버전을 확인하고 `package.json`의 `version`을 그보다 높게 지정합니다.
+2. 2번의 검증을 수행한 뒤 Worker 주소를 지정해 새 ZIP을 만듭니다.
+3. 제출 전에 깨끗한 Chrome 프로필과 기존 설치를 업데이트한 프로필에서 확인합니다. 새 설치에서는 **단어 줍기** 기본 표시, 첫 안내, 스티커 획득과 **스티커북에서 보기**, 도움말을 확인합니다. 업데이트한 설치에서는 기존 수집 기록과 저장된 끄기 설정을 확인합니다. 두 경우 모두 웹페이지 뜻 찾기와 PDF 우클릭 조회를 확인합니다.
+4. 화면이 바뀌었다면 `pnpm store:images`로 스토어 스크린샷을 다시 만듭니다. 모지 첫 안내와 스티커북 사용 가이드의 실제 구현 화면은 [디자인 검수 자료](../design/README.md#모지-첫-단어-줍기와-사용법)에서 확인할 수 있습니다.
+5. 이번 버전의 기능과 데이터 처리 설명을 [스토어 등록 문구](listing.md), [개인정보 처리방침](../../PRIVACY.md), 대시보드의 개인정보 보호 탭과 대조합니다.
+6. 대시보드의 기존 항목에 새 ZIP과 변경된 등록 정보를 올리고 심사를 제출합니다.
 
 알아 둘 점:
 
