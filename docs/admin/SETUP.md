@@ -4,7 +4,7 @@
 
 저장소 루트에서 `pnpm admin:preview`를 실행하고 표시된 로컬 주소를 연다. 이 화면에는 **예시 데이터**가 표시되며 Google·Cloudflare 계정이나 Access 설정은 필요하지 않다. `Ctrl+C`로 종료한다. 실제 통계를 보려면 아래 설정과 배포를 완료해야 한다.
 
-관리자 앱은 별도 Cloudflare Worker로 배포한다. 배포 후에는 배포 주소에서 계속 확인할 수 있다. 화면에는 D1의 실시간 조회 사용량, Chrome Web Store의 일별 성과, GA4의 지연 통계, 조회 Worker의 현재 응답 상태가 표시된다. 화면이 보이면 D1 통계만 15초마다 갱신한다. 계정 정보가 빠진 영역은 `연결 필요`로 표시된다. 관리자 화면의 상태 확인 요청이 섞이는 Cloudflare Worker 전체 호출 수는 표시하지 않는다. 1.0.6 이상 확장을 설치한 브라우저에서는 ‘이 브라우저의 내 조회 포함’을 끄면 그 설치의 이후 조회 통계 전송을 중단할 수 있다. 기존 기록은 유지되고 다른 브라우저의 설치에는 적용되지 않는다.
+관리자 앱은 별도 Cloudflare Worker로 배포한다. 배포 후에는 배포 주소에서 계속 확인할 수 있다. 화면에는 D1의 실시간 조회 사용량, Chrome Web Store의 일별 성과, GA4의 지연 통계, 조회 Worker의 현재 응답 상태가 표시된다. 화면이 보이면 D1 통계만 15초마다 갱신한다. 계정 정보가 빠진 영역은 `연결 필요`로 표시된다. 관리자 화면의 상태 확인 요청이 섞이는 Cloudflare Worker 전체 호출 수는 표시하지 않는다. 1.0.6 이상 확장을 설치한 브라우저에서는 ‘이 브라우저의 이용 통계 포함’을 끄면 그 설치의 이후 조회 및 스티커북 통계 전송을 중단할 수 있다. 기존 기록은 유지되고 다른 브라우저의 설치에는 적용되지 않는다.
 
 ## 1. Google 통계 준비
 
@@ -18,6 +18,8 @@
 `pnpm exec wrangler d1 create drag-and-find-usage`로 D1을 만든다. 반환된 `database_id`를 `worker/wrangler.jsonc`와 `admin/wrangler.jsonc`의 `USAGE_DB` 바인딩에 똑같이 적는다. 조회 Worker 배포 전에 `pnpm exec wrangler d1 migrations apply drag-and-find-usage --remote --config worker/wrangler.jsonc`로 `worker/migrations/` 스키마를 적용한다. 조회 Worker가 이벤트를 기록하고 관리자 Worker가 같은 DB를 읽는다.
 
 일별 조회 완료·실패 건수와 SHA-256으로 해시한 설치 식별자를 한국 시간 기준으로 저장한다. 검색어·URL·PDF 내용·원본 설치 식별자는 D1에 넣지 않는다. 일일 예약 작업이 30일이 지난 기록을 삭제한다. D1 연결 이후 받은 이벤트부터 표시되므로 이전 GA4 기록은 소급되지 않는다. `/api/live-usage`도 기존 Access 인증을 통과해야 한다.
+
+스티커북 통계를 배포하려면 기존 DB에 `0002_stickerbook_usage.sql`을 적용한 뒤 조회 Worker, 관리자 Worker, 확장 업데이트를 순서대로 출시한다. 관리자 화면에서 기간을 바꾸거나 새로고침하면 D1의 설치 수, 일별 활동과 테마별 획득·완료가 갱신된다. 확장 업데이트 후 새 스티커를 줍고 스티커북을 열어 각각의 수치가 증가하는지 확인한다.
 
 ## 3. 관리자 Worker 연결
 

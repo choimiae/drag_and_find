@@ -23,10 +23,21 @@ export interface UsageMetrics {
   daily: Array<{ date: string; completed: number; failed: number }>;
 }
 
+export interface StickerbookMetrics {
+  openedInstalls: number;
+  openedAndAcquiredInstalls: number;
+  opens: number;
+  attempts: number;
+  acquisitions: number;
+  daily: Array<{ date: string; opens: number; attempts: number; acquisitions: number }>;
+  themes: Array<{ id: string; name: string; acquisitions: number; completions: number }>;
+}
+
 export interface DashboardResponse {
   days: 1 | 7 | 30;
   store: Section<StoreMetrics>;
   health: Section<HealthMetrics>;
   usage: Section<UsageMetrics>;
   liveUsage: Section<UsageMetrics>;
+  stickerbook: Section<StickerbookMetrics>;
 }

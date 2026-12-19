@@ -6,6 +6,7 @@ import { lookupSources } from './lookup';
 import { fetchEnglishExtracts, MAX_ENGLISH_CONTEXT_TITLES } from '../lib/lookup/wikipedia-context';
 import { handleTelemetry } from './telemetry';
 import { readLimitedBody } from './body';
+import { cleanupStickerbookUsage } from './stickerbook-usage-db';
 import { cleanupUsage, type UsageDatabase } from './usage-db';
 
 interface RateLimiter {
@@ -109,6 +110,7 @@ export default {
     return createWorkerHandler(env)(request);
   },
   async scheduled(_event: unknown, env: WorkerEnv): Promise<void> {
-    if (env.USAGE_DB) await cleanupUsage(env.USAGE_DB);
+    if (env.USAGE_DB)
+      await Promise.all([cleanupUsage(env.USAGE_DB), cleanupStickerbookUsage(env.USAGE_DB)]);
   },
 };

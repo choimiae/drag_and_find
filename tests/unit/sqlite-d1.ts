@@ -7,6 +7,12 @@ export function sqliteUsageDb(): { db: UsageDatabase; sqlite: DatabaseSync } {
   sqlite.exec(
     readFileSync(new URL('../../worker/migrations/0001_usage.sql', import.meta.url), 'utf8'),
   );
+  sqlite.exec(
+    readFileSync(
+      new URL('../../worker/migrations/0002_stickerbook_usage.sql', import.meta.url),
+      'utf8',
+    ),
+  );
 
   const statement = (sql: string, values: Array<string | number> = []): UsageStatement => ({
     bind(...next) {

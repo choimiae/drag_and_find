@@ -110,6 +110,9 @@ const LINKED: Record<string, object> = {
 };
 
 async function routeFakeNetwork(context: BrowserContext): Promise<void> {
+  await context.route('https://lookup.example.test/telemetry', (route) =>
+    route.fulfill({ status: 204 }),
+  );
   await context.route('https://example.test/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: ARTICLE_HTML }),
   );

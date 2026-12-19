@@ -14,11 +14,11 @@ export interface UsageDatabase {
 const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function seoulDay(now: Date, daysAgo = 0): string {
+export function seoulDay(now: Date, daysAgo = 0): string {
   return new Date(now.getTime() + SEOUL_OFFSET_MS - daysAgo * DAY_MS).toISOString().slice(0, 10);
 }
 
-async function hashClientId(clientId: string): Promise<string> {
+export async function hashClientId(clientId: string): Promise<string> {
   const bytes = new TextEncoder().encode(clientId);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');

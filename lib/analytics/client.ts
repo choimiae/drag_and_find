@@ -1,4 +1,5 @@
 import type { LookupResult } from '../lookup/types';
+import type { StickerbookEvent } from './stickerbook';
 import { loadUsagePreference } from './usage-preference';
 
 interface StorageArea {
@@ -34,28 +35,38 @@ export function createAnalyticsClient({
       return created;
     })());
 
+  async function send(event: StickerbookEvent | { event: 'lookup_completed' | 'lookup_failed' }) {
+    if (!workerUrl) return;
+    try {
+      if (!(await loadUsagePreference(storage))) return;
+      const url = new URL('/telemetry', workerUrl);
+      await fetchFn(url.href, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: await clientId(),
+          ...event,
+          version,
+        }),
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(5_000),
+      });
+    } catch {
+      // 통계 전송 실패는 확장 기능에 영향을 주지 않는다.
+    }
+  }
+
   return {
-    async recordLookupOutcome(result: LookupResult): Promise<void> {
-      if (!workerUrl) return;
-      try {
-        if (!(await loadUsagePreference(storage))) return;
-        const url = new URL('/telemetry', workerUrl);
-        await fetchFn(url.href, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            clientId: await clientId(),
-            event:
-              result.status === 'found' || result.status === 'not_found'
-                ? 'lookup_completed'
-                : 'lookup_failed',
-            version,
-          }),
-          signal: AbortSignal.timeout(5_000),
-        });
-      } catch {
-        // 통계 전송 실패는 단어 조회에 영향을 주지 않는다.
-      }
+    recordLookupOutcome(result: LookupResult): Promise<void> {
+      return send({
+        event:
+          result.status === 'found' || result.status === 'not_found'
+            ? 'lookup_completed'
+            : 'lookup_failed',
+      });
+    },
+    recordStickerbookEvent(event: StickerbookEvent): Promise<void> {
+      return send(event);
     },
   };
 }

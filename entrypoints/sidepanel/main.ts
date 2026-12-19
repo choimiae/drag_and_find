@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { STICKERBOOK_OPENED } from '../../lib/analytics/stickerbook';
 import { contextSelectionKey, readTabLookupResult } from '../../lib/context-lookup';
 import { createLookupClient } from '../../lib/lookup/client';
 import { panelIntentKey, readPanelIntent, type PanelIntent } from '../../lib/panel-intent';
@@ -6,10 +7,16 @@ import { SETTINGS_KEY, loadSettings, parseSettings, type Settings } from '../../
 import { createSidepanelView } from '../../lib/sidepanel-view';
 import { COLLECTION_KEY, type CollectionResponse } from '../../lib/stickerbook/collection';
 
+let reportOpen = false;
+const recordOpen = () =>
+  void browser.runtime.sendMessage({ type: STICKERBOOK_OPENED }).catch(() => undefined);
 const view = createSidepanelView(
   document,
   createLookupClient((message) => browser.runtime.sendMessage(message)),
   () => void loadSelection(activeTabId, true),
+  () => {
+    if (reportOpen) recordOpen();
+  },
 );
 const panelWindowId = browser.windows.getCurrent().then((current) => current.id);
 let activeTabId: number | undefined;
@@ -114,20 +121,25 @@ const initialSettings = loadSettings(browser.storage.local).then(
   },
   () => undefined,
 );
-void panelWindowId.then(async (windowId) => {
-  if (windowId === undefined) return;
-  const revision = activationRevision;
-  const observedSession = storageRevision;
-  const key = panelIntentKey(windowId);
-  const [tabs, stored] = await Promise.all([
-    browser.tabs.query({ active: true, windowId }),
-    browser.storage.session.get(key),
-    initialSettings,
-  ]);
-  if (revision === activationRevision) activeTabId ??= tabs[0]?.id;
-  initialized = true;
-  if (observedSession !== storageRevision) return;
-  intent = readPanelIntent(stored[key]);
-  if (gameEnabled && intent?.kind === 'game') view.showStickerbook(intent.art);
-  else await loadSelection(activeTabId ?? (intent?.kind === 'lookup' ? intent.tabId : undefined));
-});
+void panelWindowId
+  .then(async (windowId) => {
+    if (windowId === undefined) return;
+    const revision = activationRevision;
+    const observedSession = storageRevision;
+    const key = panelIntentKey(windowId);
+    const [tabs, stored] = await Promise.all([
+      browser.tabs.query({ active: true, windowId }),
+      browser.storage.session.get(key),
+      initialSettings,
+    ]);
+    if (revision === activationRevision) activeTabId ??= tabs[0]?.id;
+    initialized = true;
+    if (observedSession !== storageRevision) return;
+    intent = readPanelIntent(stored[key]);
+    if (gameEnabled && intent?.kind === 'game') view.showStickerbook(intent.art);
+    else await loadSelection(activeTabId ?? (intent?.kind === 'lookup' ? intent.tabId : undefined));
+  })
+  .finally(() => {
+    reportOpen = true;
+    if (view.isStickerbookOpen()) recordOpen();
+  });

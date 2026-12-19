@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { createAnalyticsClient } from '../lib/analytics/client';
+import { STICKERBOOK_OPENED } from '../lib/analytics/stickerbook';
 import { createBrowserWikipediaProvider } from '../lib/lookup/browser-wikipedia';
 import { createFallbackLookupService } from '../lib/lookup/fallback-service';
 import { createLookupMessageHandler } from '../lib/lookup/message-handler';
@@ -52,10 +53,15 @@ export default defineBackground(() => {
     isGameEnabled,
   );
   const extensionOrigin = browser.runtime.getURL('/');
+  const sidepanelUrl = browser.runtime.getURL('/sidepanel.html');
   const pendingPageLookups = new Map<number, Promise<unknown>>();
 
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const fromContent = sender.id === browser.runtime.id && sender.tab !== undefined;
+    if (isRecord(message) && message.type === STICKERBOOK_OPENED && sender.url === sidepanelUrl) {
+      void analytics.recordStickerbookEvent({ event: 'stickerbook_opened' }).then(sendResponse);
+      return true;
+    }
     if (isRecord(message) && message.type === PICKUP_HINT_REQUEST && fromContent) {
       void claimPickupHint().then(sendResponse);
       return true;
@@ -69,7 +75,20 @@ export default defineBackground(() => {
       const allowed =
         message.type === 'moji:collect' ? fromContent : sender.url?.startsWith(extensionOrigin);
       if (!allowed) return undefined;
-      void collection(message).then(sendResponse);
+      void collection(message).then((result) => {
+        if (message.type === 'moji:collect' && result.status !== 'disabled') {
+          void analytics.recordStickerbookEvent(
+            result.status === 'ok' && 'record' in result
+              ? {
+                  event: 'stickerbook_pickup_successful',
+                  themeId: result.record.themeId,
+                  completed: result.count === result.total,
+                }
+              : { event: 'stickerbook_pickup_unsuccessful' },
+          );
+        }
+        sendResponse(result);
+      });
       return true;
     }
     if (

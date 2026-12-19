@@ -2,6 +2,43 @@ import { ARTICLE_URL, expect, test } from './fixtures';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
+test('스티커북 열람과 단어 줍기 결과를 활동 정보만으로 전송한다', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const events: unknown[] = [];
+  await context.route('https://lookup.example.test/telemetry', async (route) => {
+    events.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await context.route('https://example.test/stickerbook-stats', (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<p>경제</p>' }),
+  );
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.getByRole('heading', { name: '모지 스티커북' })).toBeVisible();
+  await expect.poll(() => events.length).toBe(1);
+  await page.goto('https://example.test/stickerbook-stats');
+  const word = page.getByText('경제', { exact: true });
+  const pickup = page.getByRole('button', { name: '단어 줍기', exact: true });
+  await word.dblclick();
+  await pickup.click();
+  await expect.poll(() => events.length).toBe(2);
+  await word.dblclick();
+  await pickup.click();
+  await expect.poll(() => events.length).toBe(3);
+  const base = {
+    clientId: expect.stringMatching(/^\d+\.\d+$/),
+    version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+  };
+  expect(events).toEqual([
+    { ...base, event: 'stickerbook_opened' },
+    { ...base, event: 'stickerbook_pickup_successful', themeId: 'first', completed: false },
+    { ...base, event: 'stickerbook_pickup_unsuccessful' },
+  ]);
+});
+
 test('첫 단어 줍기 안내를 닫으면 다른 페이지에서 다시 표시하지 않는다', async ({
   page,
   serviceWorker,

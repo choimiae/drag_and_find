@@ -23,6 +23,7 @@ const dashboard: DashboardResponse = {
   },
   usage: { status: 'connection_required' },
   liveUsage: { status: 'connection_required' },
+  stickerbook: { status: 'connection_required' },
 };
 
 describe('관리자 대시보드', () => {

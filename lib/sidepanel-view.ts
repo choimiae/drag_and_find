@@ -24,6 +24,7 @@ export function createSidepanelView(
   doc: Document,
   lookup: (query: string) => Promise<LookupResult>,
   onOpenLookup?: () => void,
+  onOpenStickerbook?: () => void,
 ): SidepanelView {
   const host = doc.createElement('main');
   host.dataset.theme = DEFAULT_SETTINGS.theme;
@@ -70,11 +71,13 @@ export function createSidepanelView(
 
   function showStickerbook(rewardArt?: number): void {
     if (!gameAvailable) return;
+    const opening = screen !== 'stickerbook';
     resetLookup();
     screen = 'stickerbook';
     empty.hidden = true;
     stickerRoot.hidden = false;
     stickerbook.open(rewardArt);
+    if (opening) onOpenStickerbook?.();
   }
 
   function showLookup(): void {

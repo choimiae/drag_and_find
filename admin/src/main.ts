@@ -1,4 +1,5 @@
-import type { DashboardResponse, Section, UsageMetrics } from './types';
+import type { DashboardResponse, Section, StickerbookMetrics, UsageMetrics } from './types';
+import { stickerbookCharts } from './stickerbook-charts';
 
 function sectionValue<T>(section: Section<T>, value: (data: T) => number): string {
   if (section.status === 'ready') return value(section.data).toLocaleString('ko-KR');
@@ -21,7 +22,7 @@ function showSection<T>(
   title: string,
   section: Section<T>,
   values: Array<[string, (data: T) => number]>,
-): void {
+): HTMLElement {
   const card = document.createElement('section');
   card.className = 'detail-card';
   const header = document.createElement('div');
@@ -48,6 +49,55 @@ function showSection<T>(
     card.append(message);
   }
   parent.append(card);
+  return card;
+}
+
+function renderStickerbook(
+  parent: HTMLElement,
+  section: Section<StickerbookMetrics>,
+  days: number,
+) {
+  const card = showSection(parent, '스티커북 이용 통계', section, []);
+  if (section.status !== 'ready') return;
+  const { openedInstalls, openedAndAcquiredInstalls, opens, attempts, acquisitions } = section.data;
+  const number = new Intl.NumberFormat('ko-KR');
+  const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 });
+  const summary = document.createElement('dl');
+  summary.className = 'stickerbook-summary';
+  const cards = [
+    ['스티커북을 본 브라우저', openedInstalls, '개', `총 ${number.format(opens)}회 열람`],
+    [
+      '그중 스티커를 모은 브라우저',
+      openedAndAcquiredInstalls,
+      '개',
+      openedInstalls
+        ? `스티커북을 본 브라우저의 ${percent.format(openedAndAcquiredInstalls / openedInstalls)}`
+        : '스티커북 열람 기록 없음',
+    ],
+    [
+      '단어 줍기 시도',
+      attempts,
+      '회',
+      attempts
+        ? `${number.format(acquisitions)}회 획득 · 성공률 ${percent.format(acquisitions / attempts)}`
+        : '단어 줍기 기록 없음',
+    ],
+  ] as const;
+  for (const [label, count, unit, description] of cards) {
+    const item = document.createElement('div');
+    const term = document.createElement('dt');
+    term.textContent = label;
+    const definition = document.createElement('dd');
+    const value = document.createElement('strong');
+    value.textContent = number.format(count);
+    const note = document.createElement('small');
+    note.textContent = description;
+    definition.append(value, unit, note);
+    item.append(term, definition);
+    summary.append(item);
+  }
+  card.append(summary);
+  card.append(stickerbookCharts(section.data, days, section.updatedAt));
 }
 
 export function renderDashboard(root: HTMLElement, dashboard: DashboardResponse): void {
@@ -61,7 +111,7 @@ export function renderDashboard(root: HTMLElement, dashboard: DashboardResponse)
       </header>
       <main>
         <div class="section-heading"><h2>현황</h2><p>조회 사용 설치 수는 사람 수와 다를 수 있습니다</p></div>
-        <div class="usage-control"><label for="include-my-usage"><input id="include-my-usage" type="checkbox" disabled />이 브라우저의 내 조회 포함</label><span id="usage-control-status" role="status">확장 연결 확인 중</span></div>
+        <div class="usage-control"><label for="include-my-usage"><input id="include-my-usage" type="checkbox" disabled />이 브라우저의 이용 통계 포함</label><span id="usage-control-status" role="status">확장 연결 확인 중</span></div>
         <div class="metrics">
           <section class="metric metric-highlight"><span>조회 사용 설치 수</span><strong id="active-installs"></strong><small>실시간 · D1</small></section>
           <section class="metric"><span>단어 조회 건수</span><strong id="lookups"></strong><small>실시간 · D1</small></section>
@@ -72,6 +122,7 @@ export function renderDashboard(root: HTMLElement, dashboard: DashboardResponse)
           <section class="panel chart-panel"><h2>일별 조회 추이</h2><p class="chart-description">조회 완료 건수</p><div id="chart" class="chart"></div></section>
           <section class="panel health-panel"><div class="detail-head"><h2>Worker 현재 상태</h2><span id="health-badge" class="badge"></span></div><strong id="latency" class="latency"></strong><p>실제 단어 조회 응답 시간</p><div id="health-details"></div></section>
         </div>
+        <div id="stickerbook-usage"></div>
         <h2 class="details-heading">출처별 상세</h2><div id="details" class="details"><div id="live-details"></div><div id="ga4-details"></div><div id="store-details"></div></div>
         <footer class="dashboard-footer" id="last-checked"></footer>
       </main>
@@ -104,6 +155,13 @@ export function renderDashboard(root: HTMLElement, dashboard: DashboardResponse)
     healthDetails.append(detail('HTTP 상태', String(dashboard.health.data.httpStatus)));
   }
   renderLiveUsage(root, dashboard.liveUsage);
+  const stickerbook = root.querySelector<HTMLElement>('#stickerbook-usage');
+  if (stickerbook)
+    renderStickerbook(
+      stickerbook,
+      dashboard.stickerbook ?? { status: 'connection_required' },
+      dashboard.days,
+    );
   const ga4Details = root.querySelector<HTMLElement>('#ga4-details');
   const storeDetails = root.querySelector<HTMLElement>('#store-details');
   if (ga4Details)
@@ -251,7 +309,7 @@ export function connectUsageControl(root: HTMLElement): () => void {
       savedValue = includeUsage;
       checkbox.checked = includeUsage;
       checkbox.disabled = false;
-      status.textContent = '변경하면 이후 조회부터 적용됩니다.';
+      status.textContent = '이후 조회와 스티커북 이용에 적용됩니다.';
     } else {
       if (savedValue !== undefined) checkbox.checked = savedValue;
       checkbox.disabled = savedValue === undefined;
@@ -352,7 +410,9 @@ if (typeof document !== 'undefined') {
             .querySelector<HTMLButtonElement>('#refresh')
             ?.addEventListener('click', () => showPreview(days));
         };
-        showPreview(1);
+        const showStickerbook = location.hash === '#stickerbook-usage';
+        showPreview(showStickerbook ? 7 : 1);
+        if (showStickerbook) root.querySelector('#stickerbook-usage')?.scrollIntoView();
       });
     } else {
       void loadDashboard(root, 1);

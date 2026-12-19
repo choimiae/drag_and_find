@@ -1,4 +1,7 @@
+import type { StickerbookEvent } from '../lib/analytics/stickerbook';
+import { MOJI_THEMES } from '../lib/stickerbook/data';
 import { readLimitedBody } from './body';
+import { recordStickerbookUsage } from './stickerbook-usage-db';
 import { recordUsage, type UsageDatabase } from './usage-db';
 
 interface TelemetryEnv {
@@ -8,6 +11,21 @@ interface TelemetryEnv {
   RATE_LIMITER?: {
     limit(options: { key: string }): Promise<{ success: boolean }>;
   };
+}
+
+function readStickerbookEvent(body: Record<string, unknown>): StickerbookEvent | undefined {
+  const { event, themeId, completed } = body;
+  if (event === 'stickerbook_opened' || event === 'stickerbook_pickup_unsuccessful') {
+    if (Object.keys(body).length === 3) return { event };
+  } else if (
+    event === 'stickerbook_pickup_successful' &&
+    Object.keys(body).length === 5 &&
+    typeof themeId === 'string' &&
+    MOJI_THEMES.some(({ id }) => id === themeId) &&
+    typeof completed === 'boolean'
+  ) {
+    return { event, themeId, completed };
+  }
 }
 
 export async function handleTelemetry(
@@ -36,22 +54,32 @@ export async function handleTelemetry(
   }
 
   if (
-    Object.keys(body).length !== 3 ||
     !['clientId', 'event', 'version'].every((key) => Object.hasOwn(body, key)) ||
     typeof body.clientId !== 'string' ||
     !/^[1-9]\d{0,9}\.[1-9]\d{0,9}$/.test(body.clientId) ||
-    (body.event !== 'lookup_completed' && body.event !== 'lookup_failed') ||
     typeof body.version !== 'string' ||
     !/^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/.test(body.version)
   )
     return new Response(null, { status: 400 });
 
+  const stickerbookEvent = readStickerbookEvent(body);
+  if (stickerbookEvent) {
+    if (!env.USAGE_DB) return new Response(null, { status: 503 });
+    try {
+      await recordStickerbookUsage(env.USAGE_DB, body.clientId, stickerbookEvent);
+      return new Response(null, { status: 204 });
+    } catch {
+      return new Response(null, { status: 502 });
+    }
+  }
+  if (
+    Object.keys(body).length !== 3 ||
+    (body.event !== 'lookup_completed' && body.event !== 'lookup_failed')
+  )
+    return new Response(null, { status: 400 });
+
   const d1Write = env.USAGE_DB
-    ? recordUsage(
-        env.USAGE_DB,
-        body.clientId as string,
-        body.event as 'lookup_completed' | 'lookup_failed',
-      )
+    ? recordUsage(env.USAGE_DB, body.clientId, body.event)
     : Promise.resolve();
   const ga4Write =
     env.GA4_MEASUREMENT_ID && env.GA4_API_SECRET
