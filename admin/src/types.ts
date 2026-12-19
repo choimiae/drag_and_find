@@ -33,6 +33,16 @@ export interface StickerbookMetrics {
   themes: Array<{ id: string; name: string; acquisitions: number; completions: number }>;
 }
 
+export interface DecorationMetrics {
+  decoratedInstalls: number;
+  openedInstalls: number;
+  openedAndDecoratedInstalls: number;
+  repeatInstalls: number;
+  placements: number;
+  daily: Array<{ date: string; installs: number; placements: number }>;
+  themes: Array<{ id: string; name: string; placements: number }>;
+}
+
 export interface DashboardResponse {
   days: 1 | 7 | 30;
   store: Section<StoreMetrics>;
@@ -40,4 +50,5 @@ export interface DashboardResponse {
   usage: Section<UsageMetrics>;
   liveUsage: Section<UsageMetrics>;
   stickerbook: Section<StickerbookMetrics>;
+  decoration: Section<DecorationMetrics>;
 }

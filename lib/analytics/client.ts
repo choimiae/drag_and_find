@@ -1,5 +1,6 @@
 import type { LookupResult } from '../lookup/types';
 import type { StickerbookEvent } from './stickerbook';
+import type { DecorationEvent } from './decoration';
 import { loadUsagePreference } from './usage-preference';
 
 interface StorageArea {
@@ -35,7 +36,9 @@ export function createAnalyticsClient({
       return created;
     })());
 
-  async function send(event: StickerbookEvent | { event: 'lookup_completed' | 'lookup_failed' }) {
+  async function send(
+    event: StickerbookEvent | DecorationEvent | { event: 'lookup_completed' | 'lookup_failed' },
+  ) {
     if (!workerUrl) return;
     try {
       if (!(await loadUsagePreference(storage))) return;
@@ -66,6 +69,9 @@ export function createAnalyticsClient({
       });
     },
     recordStickerbookEvent(event: StickerbookEvent): Promise<void> {
+      return send(event);
+    },
+    recordDecorationEvent(event: DecorationEvent): Promise<void> {
       return send(event);
     },
   };

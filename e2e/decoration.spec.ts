@@ -9,6 +9,12 @@ test('획득한 모지를 배치하고 자동 편집과 전역 표시 및 사이
   context,
   extensionId,
 }, testInfo) => {
+  const placedEvents: unknown[] = [];
+  await context.route('https://lookup.example.test/telemetry', async (route) => {
+    const event = route.request().postDataJSON();
+    if (event.event === 'decoration_placed') placedEvents.push(event);
+    await route.fulfill({ status: 204 });
+  });
   await serviceWorker.evaluate(async () =>
     chrome.storage.local.set({
       'moji-collection': [
@@ -172,6 +178,15 @@ test('획득한 모지를 배치하고 자동 편집과 전역 표시 및 사이
   await expect(attach).toBeEnabled();
   await attach.evaluate((button: HTMLButtonElement) => button.click());
   await expect(placements).toHaveCount(2);
+  await expect.poll(() => placedEvents.length).toBe(2);
+  expect(placedEvents).toEqual(
+    Array.from({ length: 2 }, () => ({
+      clientId: expect.stringMatching(/^\d+\.\d+$/),
+      version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+      event: 'decoration_placed',
+      themeId: 'first',
+    })),
+  );
   await expect(panel.locator('.moji-sticker[data-art="1"]')).toHaveAttribute('data-face', 'front');
   await expect(placements.last()).toHaveAttribute('data-selected', '');
   for (const name of ['스티커 회전', '스티커 삭제', '편집 완료']) {
@@ -311,4 +326,5 @@ test('획득한 모지를 배치하고 자동 편집과 전역 표시 및 사이
     chrome.storage.local.get('moji-collection'),
   );
   expect(stored['moji-collection']).toHaveLength(3);
+  expect(placedEvents).toHaveLength(2);
 });

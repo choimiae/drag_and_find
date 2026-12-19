@@ -24,6 +24,7 @@ const dashboard: DashboardResponse = {
   usage: { status: 'connection_required' },
   liveUsage: { status: 'connection_required' },
   stickerbook: { status: 'connection_required' },
+  decoration: { status: 'connection_required' },
 };
 
 describe('관리자 대시보드', () => {
@@ -42,6 +43,47 @@ describe('관리자 대시보드', () => {
     expect(root.textContent).toContain('Worker 현재 상태');
     expect(root.textContent).not.toContain('128');
     expect(root.querySelector<HTMLInputElement>('#include-my-usage')?.disabled).toBe(true);
+  });
+
+  it('웹꾸 이용 전환율과 반복 이용률, 테마별 배치와 일별 건수를 표시한다', () => {
+    const root = document.querySelector<HTMLElement>('#app')!;
+    const decoration = {
+      status: 'ready',
+      updatedAt: '2026-12-19T12:00:00Z',
+      data: {
+        decoratedInstalls: 4,
+        placements: 12,
+        openedInstalls: 10,
+        openedAndDecoratedInstalls: 3,
+        repeatInstalls: 2,
+        daily: [{ date: '2026-12-19', installs: 3, placements: 7 }],
+        themes: [{ id: 'first', name: '탐험 모지', placements: 7 }],
+      },
+    } as const;
+    const section = {
+      ...decoration,
+      data: {
+        ...decoration.data,
+        daily: [...decoration.data.daily],
+        themes: [...decoration.data.themes],
+      },
+    };
+    renderDashboard(root, { ...dashboard, decoration: section });
+    const panel = root.querySelector('#decoration-usage')!;
+    expect([...panel.querySelectorAll('dd strong')].map((item) => item.textContent)).toEqual([
+      '4',
+      '12',
+      '30%',
+      '50%',
+    ]);
+    expect(panel.querySelector('[aria-label="스티커 배치 7"]')).not.toBeNull();
+    expect(
+      panel.querySelector('[aria-label="2026-12-19 · 웹꾸 이용 브라우저 3개, 스티커 배치 7회"]'),
+    ).not.toBeNull();
+    renderDashboard(root, { ...dashboard, days: 1, decoration: section });
+    expect(root.querySelector('#decoration-usage')?.textContent).toContain(
+      '최근 7일 또는 30일에서 확인',
+    );
   });
 
   it('관리자 체크박스가 확장의 현재 상태를 읽고 이후 조회 포함 여부를 전달한다', () => {

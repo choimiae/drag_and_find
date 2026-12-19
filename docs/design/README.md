@@ -53,6 +53,10 @@ Use case: identity-preserve. Asset type: a single collectible sticker for the sa
 
 ## 구현 검수 자료
 
+### 관리자 웹꾸 이용 통계
+
+기존 관리자 스티커북 통계 아래의 요약 카드, 테마별 배치 및 일별 웹꾸 이용을 Chromium에서 확인했다. [1280px 라이트](review/admin-decoration-usage-light.png) · [390px 다크](review/admin-decoration-usage-dark.png). 화면의 수치는 미리보기용 예시이며 기간 변경, 새로고침 및 30일 차트 키보드 스크롤을 확인했다.
+
 ### 모지 웹꾸
 
 별도 발견 단어 링크를 제거한 수집 현황은 [378px 라이트](review/moji-web-decoration/web-decoration-icon-front-378.png)와 [300px 다크](review/moji-web-decoration/web-decoration-icon-front-300.png)에서 확인할 수 있다. 승인된 수집 현황 중심 시안과 진행률·안내·카드 배치를 비교했다.

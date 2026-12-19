@@ -7,6 +7,7 @@ import { fetchEnglishExtracts, MAX_ENGLISH_CONTEXT_TITLES } from '../lib/lookup/
 import { handleTelemetry } from './telemetry';
 import { readLimitedBody } from './body';
 import { cleanupStickerbookUsage } from './stickerbook-usage-db';
+import { cleanupDecorationUsage } from './decoration-usage-db';
 import { cleanupUsage, type UsageDatabase } from './usage-db';
 
 interface RateLimiter {
@@ -111,6 +112,10 @@ export default {
   },
   async scheduled(_event: unknown, env: WorkerEnv): Promise<void> {
     if (env.USAGE_DB)
-      await Promise.all([cleanupUsage(env.USAGE_DB), cleanupStickerbookUsage(env.USAGE_DB)]);
+      await Promise.all([
+        cleanupUsage(env.USAGE_DB),
+        cleanupStickerbookUsage(env.USAGE_DB),
+        cleanupDecorationUsage(env.USAGE_DB),
+      ]);
   },
 };

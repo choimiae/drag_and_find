@@ -13,6 +13,12 @@ export function sqliteUsageDb(): { db: UsageDatabase; sqlite: DatabaseSync } {
       'utf8',
     ),
   );
+  sqlite.exec(
+    readFileSync(
+      new URL('../../worker/migrations/0003_decoration_usage.sql', import.meta.url),
+      'utf8',
+    ),
+  );
 
   const statement = (sql: string, values: Array<string | number> = []): UsageStatement => ({
     bind(...next) {

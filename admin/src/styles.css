@@ -433,7 +433,8 @@ h1 {
     grid-template-columns: 1fr;
   }
 }
-#stickerbook-usage {
+#stickerbook-usage,
+#decoration-usage {
   margin-top: 16px;
   scroll-margin-top: 16px;
 }
@@ -531,6 +532,12 @@ h1 {
 .sticker-theme-bars strong {
   grid-row: span 2;
 }
+.single-series .sticker-theme-bars li {
+  grid-template-rows: auto;
+}
+.single-series .sticker-theme-bars strong {
+  grid-row: auto;
+}
 .sticker-theme-line {
   display: grid;
   align-items: center;
@@ -583,7 +590,7 @@ h1 {
   padding: var(--label-headroom) 0 7px;
 }
 .sticker-daily-groups {
-  --day-width: max(38px, calc(3 * var(--label-width) + 2px));
+  --day-width: max(38px, calc(var(--series-count, 3) * var(--label-width) + 2px));
   display: flex;
   min-width: max(100%, calc(var(--day-count) * var(--day-width)));
   background: repeating-linear-gradient(to top, #9aa4b140 0 1px, transparent 1px 25%) top / 100%

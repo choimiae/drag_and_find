@@ -18,7 +18,7 @@ export type DecorationState = {
 export type DecorationRequest =
   | { type: 'decor:get' }
   | { type: 'decor:settings'; visible?: boolean; locked?: boolean }
-  | { type: 'decor:add'; art: number; geometry: PlacementGeometry; token?: string }
+  | { type: 'decor:add'; art: number; geometry: PlacementGeometry; token?: string; undo?: true }
   | { type: 'decor:update'; id: string; geometry: PlacementGeometry }
   | { type: 'decor:remove'; id: string }
   | { type: 'decor:finish' }
@@ -105,7 +105,8 @@ export function isDecorationRequest(value: unknown): value is DecorationRequest 
       return (
         isArt(value.art) &&
         isGeometry(value.geometry) &&
-        (value.token === undefined || isId(value.token))
+        (value.token === undefined || isId(value.token)) &&
+        (value.undo === undefined || (value.undo === true && value.token === undefined))
       );
     case 'decor:update':
       return isId(value.id) && isGeometry(value.geometry);

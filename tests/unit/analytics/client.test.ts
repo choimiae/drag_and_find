@@ -14,16 +14,19 @@ describe('확장 조회 통계', () => {
     });
 
     await analytics.recordLookupOutcome({ status: 'not_found' });
+    await analytics.recordDecorationEvent({ event: 'decoration_placed', themeId: 'first' });
     expect(fetchFn).not.toHaveBeenCalled();
     expect(await storage.get('analyticsClientId')).toEqual({});
 
     await storage.set({ includeUsage: true });
     await analytics.recordLookupOutcome({ status: 'not_found' });
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+    await analytics.recordDecorationEvent({ event: 'decoration_placed', themeId: 'first' });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
 
     await storage.set({ includeUsage: false });
     await analytics.recordLookupOutcome({ status: 'not_found' });
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+    await analytics.recordDecorationEvent({ event: 'decoration_placed', themeId: 'first' });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it('설치별 ID를 재사용하고 결과 종류·버전만 전송한다', async () => {

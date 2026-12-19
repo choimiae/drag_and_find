@@ -11,6 +11,7 @@ import { createShortcutHandler } from '../lib/shortcut';
 import { isGamePanelRequest, isRecord } from '../lib/game/messages';
 import { createCollection, isCollectionRequest } from '../lib/stickerbook/collection';
 import { createDecorationService } from '../lib/decoration/service';
+import { MOJI_THEMES } from '../lib/stickerbook/data';
 import { isArt, isDecorationRequest, websiteOrigin } from '../lib/decoration/state';
 import { createPickupHintClaim, PICKUP_HINT_REQUEST } from '../lib/stickerbook/pickup-hint';
 import {
@@ -157,7 +158,17 @@ export default defineBackground(() => {
           return undefined;
         drags.delete(decorationTabId);
       }
-      void decoration.request(message, origin).then(sendResponse);
+      void decoration.request(message, origin).then((result) => {
+        if (message.type === 'decor:add' && !message.undo && result.ok && result.placement) {
+          const art = result.placement.art;
+          const theme = MOJI_THEMES.find(({ stickers }) =>
+            stickers.some((sticker) => sticker.art === art),
+          );
+          if (theme)
+            void analytics.recordDecorationEvent({ event: 'decoration_placed', themeId: theme.id });
+        }
+        sendResponse(result);
+      });
       return true;
     }
     if (isRecord(message) && message.type === STICKERBOOK_OPENED && sender.url === sidepanelUrl) {

@@ -5,6 +5,7 @@ import { verifyAccess, type AccessEnv } from './access';
 import type { DashboardResponse, Section } from './types';
 import { getLiveUsage, type UsageDatabase } from '../../worker/usage-db';
 import { getStickerbookUsage } from '../../worker/stickerbook-usage-db';
+import { getDecorationUsage } from '../../worker/decoration-usage-db';
 
 export interface AdminEnv extends AccessEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -51,7 +52,7 @@ export async function handleAdminRequest(
   if (isLiveUsage)
     return Response.json(await liveUsagePromise, { headers: { 'Cache-Control': 'no-store' } });
 
-  const [liveUsage, store, health, usage, stickerbook] = await Promise.all([
+  const [liveUsage, store, health, usage, stickerbook, decoration] = await Promise.all([
     liveUsagePromise,
     env.GOOGLE_SERVICE_ACCOUNT_JSON && env.CWS_PUBLISHER_ID && env.CWS_ITEM_ID
       ? section(() => getWebStoreMetrics(env, days, fetchFn))
@@ -70,6 +71,9 @@ export async function handleAdminRequest(
     env.USAGE_DB
       ? section(() => getStickerbookUsage(env.USAGE_DB!, days))
       : Promise.resolve({ status: 'connection_required' } as const),
+    env.USAGE_DB
+      ? section(() => getDecorationUsage(env.USAGE_DB!, days))
+      : Promise.resolve({ status: 'connection_required' } as const),
   ]);
   const dashboard: DashboardResponse = {
     days,
@@ -78,6 +82,7 @@ export async function handleAdminRequest(
     usage,
     liveUsage,
     stickerbook,
+    decoration,
   };
   return Response.json(dashboard, { headers: { 'Cache-Control': 'no-store' } });
 }

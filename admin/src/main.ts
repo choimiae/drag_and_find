@@ -1,5 +1,11 @@
-import type { DashboardResponse, Section, StickerbookMetrics, UsageMetrics } from './types';
-import { stickerbookCharts } from './stickerbook-charts';
+import type {
+  DashboardResponse,
+  DecorationMetrics,
+  Section,
+  StickerbookMetrics,
+  UsageMetrics,
+} from './types';
+import { decorationCharts, stickerbookCharts } from './stickerbook-charts';
 
 function sectionValue<T>(section: Section<T>, value: (data: T) => number): string {
   if (section.status === 'ready') return value(section.data).toLocaleString('ko-KR');
@@ -52,6 +58,25 @@ function showSection<T>(
   return card;
 }
 
+function renderSummary(cards: ReadonlyArray<readonly [string, string, string, string]>) {
+  const summary = document.createElement('dl');
+  summary.className = 'stickerbook-summary';
+  for (const [label, count, unit, description] of cards) {
+    const item = document.createElement('div');
+    const term = document.createElement('dt');
+    term.textContent = label;
+    const definition = document.createElement('dd');
+    const value = document.createElement('strong');
+    value.textContent = count;
+    const note = document.createElement('small');
+    note.textContent = description;
+    definition.append(value, unit, note);
+    item.append(term, definition);
+    summary.append(item);
+  }
+  return summary;
+}
+
 function renderStickerbook(
   parent: HTMLElement,
   section: Section<StickerbookMetrics>,
@@ -62,13 +87,16 @@ function renderStickerbook(
   const { openedInstalls, openedAndAcquiredInstalls, opens, attempts, acquisitions } = section.data;
   const number = new Intl.NumberFormat('ko-KR');
   const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 });
-  const summary = document.createElement('dl');
-  summary.className = 'stickerbook-summary';
   const cards = [
-    ['스티커북을 본 브라우저', openedInstalls, '개', `총 ${number.format(opens)}회 열람`],
+    [
+      '스티커북을 본 브라우저',
+      number.format(openedInstalls),
+      '개',
+      `총 ${number.format(opens)}회 열람`,
+    ],
     [
       '그중 스티커를 모은 브라우저',
-      openedAndAcquiredInstalls,
+      number.format(openedAndAcquiredInstalls),
       '개',
       openedInstalls
         ? `스티커북을 본 브라우저의 ${percent.format(openedAndAcquiredInstalls / openedInstalls)}`
@@ -76,28 +104,59 @@ function renderStickerbook(
     ],
     [
       '단어 줍기 시도',
-      attempts,
+      number.format(attempts),
       '회',
       attempts
         ? `${number.format(acquisitions)}회 획득 · 성공률 ${percent.format(acquisitions / attempts)}`
         : '단어 줍기 기록 없음',
     ],
   ] as const;
-  for (const [label, count, unit, description] of cards) {
-    const item = document.createElement('div');
-    const term = document.createElement('dt');
-    term.textContent = label;
-    const definition = document.createElement('dd');
-    const value = document.createElement('strong');
-    value.textContent = number.format(count);
-    const note = document.createElement('small');
-    note.textContent = description;
-    definition.append(value, unit, note);
-    item.append(term, definition);
-    summary.append(item);
-  }
-  card.append(summary);
+  card.append(renderSummary(cards));
   card.append(stickerbookCharts(section.data, days, section.updatedAt));
+}
+
+function renderDecoration(parent: HTMLElement, section: Section<DecorationMetrics>, days: number) {
+  const card = showSection(parent, '웹꾸 이용 통계', section, []);
+  if (section.status !== 'ready') return;
+  const {
+    decoratedInstalls,
+    placements,
+    openedInstalls,
+    openedAndDecoratedInstalls,
+    repeatInstalls,
+  } = section.data;
+  const number = new Intl.NumberFormat('ko-KR');
+  const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 });
+  card.append(
+    renderSummary([
+      [
+        '웹꾸 이용 브라우저',
+        number.format(decoratedInstalls),
+        '개',
+        '스티커를 한 번 이상 붙인 브라우저',
+      ],
+      ['스티커 배치 횟수', number.format(placements), '회', '성공적으로 새로 붙인 횟수'],
+      [
+        '웹꾸 이용 전환율',
+        openedInstalls ? percent.format(openedAndDecoratedInstalls / openedInstalls) : '—',
+        '',
+        openedInstalls
+          ? `스티커북 열람 ${number.format(openedInstalls)}개 중 웹꾸 ${number.format(openedAndDecoratedInstalls)}개`
+          : '스티커북 열람 기록 없음',
+      ],
+      [
+        '반복 이용률',
+        days > 1 && decoratedInstalls ? percent.format(repeatInstalls / decoratedInstalls) : '—',
+        '',
+        days === 1
+          ? '최근 7일 또는 30일에서 확인'
+          : decoratedInstalls
+            ? `웹꾸 이용 중 ${number.format(repeatInstalls)}개가 2일 이상 배치`
+            : '웹꾸 배치 기록 없음',
+      ],
+    ]),
+  );
+  card.append(decorationCharts(section.data, days, section.updatedAt));
 }
 
 export function renderDashboard(root: HTMLElement, dashboard: DashboardResponse): void {
@@ -123,6 +182,7 @@ export function renderDashboard(root: HTMLElement, dashboard: DashboardResponse)
           <section class="panel health-panel"><div class="detail-head"><h2>Worker 현재 상태</h2><span id="health-badge" class="badge"></span></div><strong id="latency" class="latency"></strong><p>실제 단어 조회 응답 시간</p><div id="health-details"></div></section>
         </div>
         <div id="stickerbook-usage"></div>
+        <div id="decoration-usage"></div>
         <h2 class="details-heading">출처별 상세</h2><div id="details" class="details"><div id="live-details"></div><div id="ga4-details"></div><div id="store-details"></div></div>
         <footer class="dashboard-footer" id="last-checked"></footer>
       </main>
@@ -160,6 +220,13 @@ export function renderDashboard(root: HTMLElement, dashboard: DashboardResponse)
     renderStickerbook(
       stickerbook,
       dashboard.stickerbook ?? { status: 'connection_required' },
+      dashboard.days,
+    );
+  const decoration = root.querySelector<HTMLElement>('#decoration-usage');
+  if (decoration)
+    renderDecoration(
+      decoration,
+      dashboard.decoration ?? { status: 'connection_required' },
       dashboard.days,
     );
   const ga4Details = root.querySelector<HTMLElement>('#ga4-details');
@@ -309,7 +376,7 @@ export function connectUsageControl(root: HTMLElement): () => void {
       savedValue = includeUsage;
       checkbox.checked = includeUsage;
       checkbox.disabled = false;
-      status.textContent = '이후 조회와 스티커북 이용에 적용됩니다.';
+      status.textContent = '이후 조회, 스티커북 및 웹꾸 이용에 적용됩니다.';
     } else {
       if (savedValue !== undefined) checkbox.checked = savedValue;
       checkbox.disabled = savedValue === undefined;
@@ -410,9 +477,11 @@ if (typeof document !== 'undefined') {
             .querySelector<HTMLButtonElement>('#refresh')
             ?.addEventListener('click', () => showPreview(days));
         };
-        const showStickerbook = location.hash === '#stickerbook-usage';
-        showPreview(showStickerbook ? 7 : 1);
-        if (showStickerbook) root.querySelector('#stickerbook-usage')?.scrollIntoView();
+        const usageAnchor = ['#stickerbook-usage', '#decoration-usage'].find(
+          (anchor) => location.hash === anchor,
+        );
+        showPreview(usageAnchor ? 7 : 1);
+        if (usageAnchor) root.querySelector(usageAnchor)?.scrollIntoView();
       });
     } else {
       void loadDashboard(root, 1);

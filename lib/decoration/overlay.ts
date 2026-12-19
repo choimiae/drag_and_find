@@ -189,7 +189,7 @@ export function createDecorationOverlay(deps: {
       const { art, x, y, size, rotation } = undo;
       undo = undefined;
       notice.hidden = true;
-      void change({ type: 'decor:add', art, geometry: { x, y, size, rotation } });
+      void change({ type: 'decor:add', art, geometry: { x, y, size, rotation }, undo: true });
     });
   }
 

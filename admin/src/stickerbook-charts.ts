@@ -1,4 +1,4 @@
-import type { StickerbookMetrics } from './types';
+import type { DecorationMetrics, StickerbookMetrics } from './types';
 
 type ChartRow = [label: string, ...counts: number[]];
 const themeSeries = ['스티커 획득', '테마 완료'];
@@ -26,8 +26,9 @@ function chartPanel(title: string): HTMLElement {
   return section;
 }
 
-function themeChart(rows: ChartRow[]): HTMLElement {
-  const section = chartPanel('테마별 수집');
+function themeChart(rows: ChartRow[], title = '테마별 수집', series = themeSeries): HTMLElement {
+  const section = chartPanel(title);
+  section.classList.toggle('single-series', series.length === 1);
   const scale = Math.max(1, ...rows.flatMap(([, ...counts]) => counts));
   const list = document.createElement('ul');
   list.className = 'sticker-theme-bars';
@@ -42,7 +43,7 @@ function themeChart(rows: ChartRow[]): HTMLElement {
       line.className = 'sticker-theme-line';
       line.dataset.series = String(index);
       line.setAttribute('role', 'img');
-      line.setAttribute('aria-label', `${themeSeries[index]} ${number.format(count)}`);
+      line.setAttribute('aria-label', `${series[index]} ${number.format(count)}`);
       const track = document.createElement('span');
       track.className = 'sticker-theme-track';
       track.style.setProperty('--bar-width', `${(count / scale) * 100}%`);
@@ -56,12 +57,16 @@ function themeChart(rows: ChartRow[]): HTMLElement {
     }
     list.append(item);
   }
-  section.append(legend(themeSeries), list);
+  section.append(legend(series), list);
   return section;
 }
 
-function dailyChart(rows: ChartRow[]): HTMLElement {
-  const title = '일별 이용 · 한국 시간';
+function dailyChart(
+  rows: ChartRow[],
+  title = '일별 이용 · 한국 시간',
+  series = dailySeries,
+  units = ['회', '회', '회'],
+): HTMLElement {
   const section = chartPanel(title);
   if (!rows.length) {
     const message = document.createElement('p');
@@ -90,6 +95,7 @@ function dailyChart(rows: ChartRow[]): HTMLElement {
   const groups = document.createElement('div');
   groups.className = 'sticker-daily-groups';
   groups.style.setProperty('--day-count', String(rows.length));
+  groups.style.setProperty('--series-count', String(series.length));
   groups.style.setProperty('--label-width', `${Math.max(10, number.format(peak).length * 6)}px`);
   for (const [date, ...counts] of rows) {
     const group = document.createElement('div');
@@ -97,7 +103,7 @@ function dailyChart(rows: ChartRow[]): HTMLElement {
     const bars = document.createElement('div');
     bars.className = 'sticker-daily-bars';
     const description = counts
-      .map((count, index) => `${dailySeries[index]} ${number.format(count)}회`)
+      .map((count, index) => `${series[index]} ${number.format(count)}${units[index]}`)
       .join(', ');
     bars.title = `${date} · ${description}`;
     bars.setAttribute('role', 'img');
@@ -119,8 +125,26 @@ function dailyChart(rows: ChartRow[]): HTMLElement {
   }
   scroll.append(groups);
   plot.append(axis, scroll);
-  section.append(legend(dailySeries), plot);
+  section.append(legend(series), plot);
   return section;
+}
+
+function datedRows<T extends { date: string }>(
+  data: T[],
+  days: number,
+  updatedAt: string,
+  counts: (item: T | undefined) => number[],
+): ChartRow[] {
+  const byDate = new Map(data.map((day) => [day.date, day]));
+  const today = new Date(Date.parse(updatedAt) + 9 * 60 * 60 * 1000);
+  return data.length
+    ? Array.from({ length: days }, (_, index) => {
+        const date = new Date(today);
+        date.setUTCDate(today.getUTCDate() - days + index + 1);
+        const key = date.toISOString().slice(0, 10);
+        return [key, ...counts(byDate.get(key))];
+      })
+    : [];
 }
 
 export function stickerbookCharts(data: StickerbookMetrics, days: number, updatedAt: string) {
@@ -131,17 +155,31 @@ export function stickerbookCharts(data: StickerbookMetrics, days: number, update
     acquisitions,
     completions,
   ]);
-  const byDate = new Map(data.daily.map((day) => [day.date, day]));
-  const today = new Date(Date.parse(updatedAt) + 9 * 60 * 60 * 1000);
-  const daily: ChartRow[] = data.daily.length
-    ? Array.from({ length: days }, (_, index) => {
-        const date = new Date(today);
-        date.setUTCDate(today.getUTCDate() - days + index + 1);
-        const key = date.toISOString().slice(0, 10);
-        const counts = byDate.get(key);
-        return [key, counts?.opens ?? 0, counts?.attempts ?? 0, counts?.acquisitions ?? 0];
-      })
-    : [];
+  const daily = datedRows(data.daily, days, updatedAt, (counts) => [
+    counts?.opens ?? 0,
+    counts?.attempts ?? 0,
+    counts?.acquisitions ?? 0,
+  ]);
   charts.append(themeChart(themes), dailyChart(daily));
+  return charts;
+}
+
+export function decorationCharts(data: DecorationMetrics, days: number, updatedAt: string) {
+  const charts = document.createElement('div');
+  charts.className = 'stickerbook-charts';
+  const themes: ChartRow[] = data.themes.map(({ name, placements }) => [name, placements]);
+  const daily = datedRows(data.daily, days, updatedAt, (counts) => [
+    counts?.installs ?? 0,
+    counts?.placements ?? 0,
+  ]);
+  charts.append(
+    themeChart(themes, '테마별 배치', ['스티커 배치']),
+    dailyChart(
+      daily,
+      '일별 웹꾸 이용 · 한국 시간',
+      ['웹꾸 이용 브라우저', '스티커 배치'],
+      ['개', '회'],
+    ),
+  );
   return charts;
 }

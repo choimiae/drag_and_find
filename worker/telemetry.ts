@@ -2,6 +2,7 @@ import type { StickerbookEvent } from '../lib/analytics/stickerbook';
 import { MOJI_THEMES } from '../lib/stickerbook/data';
 import { readLimitedBody } from './body';
 import { recordStickerbookUsage } from './stickerbook-usage-db';
+import { recordDecorationUsage } from './decoration-usage-db';
 import { recordUsage, type UsageDatabase } from './usage-db';
 
 interface TelemetryEnv {
@@ -67,6 +68,24 @@ export async function handleTelemetry(
     if (!env.USAGE_DB) return new Response(null, { status: 503 });
     try {
       await recordStickerbookUsage(env.USAGE_DB, body.clientId, stickerbookEvent);
+      return new Response(null, { status: 204 });
+    } catch {
+      return new Response(null, { status: 502 });
+    }
+  }
+  if (body.event === 'decoration_placed') {
+    if (
+      Object.keys(body).length !== 4 ||
+      typeof body.themeId !== 'string' ||
+      !MOJI_THEMES.some(({ id }) => id === body.themeId)
+    )
+      return new Response(null, { status: 400 });
+    if (!env.USAGE_DB) return new Response(null, { status: 503 });
+    try {
+      await recordDecorationUsage(env.USAGE_DB, body.clientId, {
+        event: 'decoration_placed',
+        themeId: body.themeId,
+      });
       return new Response(null, { status: 204 });
     } catch {
       return new Response(null, { status: 502 });

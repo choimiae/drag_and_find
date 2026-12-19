@@ -32,6 +32,22 @@ export function previewDashboard(days: 1 | 7 | 30): DashboardResponse {
     const collected = Math.floor((acquisitions * weight) / 12) - before;
     return { id, name, acquisitions: collected, completions: Math.floor(collected / 4) };
   });
+  const decorationDaily = daily.map(({ date }) => {
+    const day = Number(date.slice(-2));
+    const installs = 2 + (day % 5);
+    return { date, installs, placements: installs + (day % 4) };
+  });
+  const placements = decorationDaily.reduce((sum, day) => sum + day.placements, 0);
+  const decoratedInstalls = Math.min(
+    count * 3,
+    decorationDaily.reduce((sum, day) => sum + day.installs, 0),
+  );
+  let decorationWeight = 0;
+  const decorationThemes = MOJI_THEMES.map(({ id, name }, index) => {
+    const before = Math.floor((placements * decorationWeight) / 12);
+    decorationWeight += themeWeights[index] ?? 0;
+    return { id, name, placements: Math.floor((placements * decorationWeight) / 12) - before };
+  });
   return {
     days,
     usage: {
@@ -70,6 +86,19 @@ export function previewDashboard(days: 1 | 7 | 30): DashboardResponse {
         acquisitions,
         daily: stickerbookDaily,
         themes,
+      },
+    },
+    decoration: {
+      status: 'ready',
+      updatedAt,
+      data: {
+        decoratedInstalls,
+        openedInstalls: count * 8,
+        openedAndDecoratedInstalls: Math.floor(decoratedInstalls * 0.8),
+        repeatInstalls: count > 1 ? Math.floor(decoratedInstalls * 0.3) : 0,
+        placements,
+        daily: decorationDaily,
+        themes: decorationThemes,
       },
     },
     health: { status: 'ready', updatedAt, data: { httpStatus: 200, latencyMs: 420 } },
