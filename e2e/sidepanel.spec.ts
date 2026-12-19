@@ -2,7 +2,7 @@ import { ARTICLE_URL, expect, test } from './fixtures';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
-test('이전 보상을 보존하고 카드 뒤집기와 테마 단어 목록을 연다', async ({
+test('이전 보상을 보존하고 카드 뒷면에서 발견 단어와 뜻을 확인한다', async ({
   page,
   extensionId,
   serviceWorker,
@@ -79,16 +79,16 @@ test('이전 보상을 보존하고 카드 뒤집기와 테마 단어 목록을 
   await expect(page.getByRole('dialog', { name: '과정' })).toBeVisible();
   await page.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(back.getByRole('button', { name: '뜻 보기' })).toBeFocused();
-  const history = page.getByRole('button', { name: /발견한 단어 3개/ });
-  await history.click();
-  const words = page.getByRole('list', { name: '발견한 단어 목록' });
-  await expect(words.locator('summary strong')).toHaveText(['과정', '기자', '경제']);
-  const economy = words.locator('details').filter({ hasText: '경제' });
-  await expect(economy.locator('.moji-definition')).toBeHidden();
-  await economy.getByText('뜻 보기').click();
-  await expect(economy.locator('.moji-definition')).toContainText('생산');
-  await page.getByRole('button', { name: '스티커로 돌아가기' }).click();
-  await expect(history).toBeFocused();
+  await expect(page.locator('.moji-detail-progress-row')).toHaveText('수집 현황 1 / 4');
+  await expect(page.getByRole('button', { name: /발견한 단어.*개/ })).toHaveCount(0);
+  const result = await page.evaluate(() => chrome.runtime.sendMessage({ type: 'moji:get' }));
+  expect(
+    result.records.filter((record: { themeId: string }) => record.themeId === 'first'),
+  ).toEqual([
+    { word: '경제', themeId: 'first', collectedAt: 1 },
+    { word: '기자', themeId: 'first', collectedAt: 2 },
+    { word: '과정', themeId: 'first', collectedAt: 3, art: 1 },
+  ]);
   await expect(back).toBeVisible();
   await page.setViewportSize({ width: 300, height: 680 });
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -171,9 +171,8 @@ test('테마 목록은 한 열이고 상세 도감은 두 열에 네 장을 표�
   );
   await expect(page.locator('.moji-stickers')).toHaveCSS('grid-template-columns', /^\S+ \S+$/);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(300);
-  await page.getByRole('button', { name: /발견한 단어 0개/ }).click();
-  await expect(page.getByText('아직 발견한 단어가 없어요.')).toBeVisible();
-  await page.getByRole('button', { name: '스티커로 돌아가기' }).click();
+  await expect(page.locator('.moji-detail-progress-row')).toHaveText('수집 현황 0 / 4');
+  await expect(page.getByRole('button', { name: /발견한 단어.*개/ })).toHaveCount(0);
   await page.getByRole('button', { name: '전체 테마' }).click();
   await expect(theme).toBeFocused();
 

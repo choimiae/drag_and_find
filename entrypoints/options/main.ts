@@ -22,7 +22,7 @@ void initOptionsPage(document, {
     const opened = await browser.runtime.sendMessage({ type: 'game:open-panel', windowId });
     if (opened !== true) throw new Error('패널을 열 수 없습니다.');
   },
-  confirmReset: () => window.confirm('수집한 단어와 모지를 모두 지울까요?'),
+  confirmReset: () => window.confirm('수집한 단어와 모지, 웹페이지에 붙인 모든 모지를 지울까요?'),
   resetGame: async () =>
     (await browser.runtime.sendMessage({ type: 'moji:reset' }))?.status === 'ok',
 });

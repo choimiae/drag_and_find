@@ -14,15 +14,44 @@ export function createMojiImage(doc: Document, art: number): HTMLImageElement {
   return node;
 }
 
-export function createStickerbook(root: HTMLElement, openLookup: () => void, openBook: () => void) {
+function createAttachIcon(doc: Document): SVGSVGElement {
+  const namespace = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(namespace, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  const outline = doc.createElementNS(namespace, 'path');
+  outline.setAttribute('d', 'M5 3h14a2 2 0 0 1 2 2v9l-7 7H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z');
+  const fold = doc.createElementNS(namespace, 'path');
+  fold.setAttribute('d', 'M14 21v-5a2 2 0 0 1 2-2h5M7 9h6M10 6v6');
+  svg.append(outline, fold);
+  return svg;
+}
+
+export function createStickerbook(
+  root: HTMLElement,
+  openLookup: () => void,
+  openBook: () => void,
+  decoration?: {
+    root: HTMLElement;
+    open(): void;
+    startDrag(art: number, event: DragEvent): void;
+    endDrag(): void;
+    place(art: number): Promise<boolean>;
+  },
+) {
   const doc = root.ownerDocument;
   const date = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' });
   let records: readonly Discovery[] = [];
   let receivedRecords = false;
   let currentTheme: StickerTheme | undefined;
-  let inHistory = false;
   let helpOpen = false;
   let selected = false;
+  let decorationAvailable = false;
   const viewed = new Set<number>();
   const pendingCelebrations = new Set<string>();
 
@@ -109,25 +138,67 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void, ope
   tabs.setAttribute('aria-label', '사이드 패널 보기');
   const lookup = button('moji-tab', '뜻 찾기');
   const book = button('moji-tab', '스티커북');
+  const web = decoration ? button('moji-tab', '웹꾸') : undefined;
   lookup.addEventListener('click', openLookup);
   book.addEventListener('click', openBook);
   tabs.append(lookup, book);
+  if (web && decoration) {
+    web.addEventListener('click', decoration.open);
+    tabs.append(web);
+    tabs.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
+  }
   header.append(element('div', 'moji-brand', 'Drag and Find'), tabs);
   const body = element('div', 'moji-body');
   root.className = 'moji-book';
   root.append(header, body);
+  if (decoration) root.append(decoration.root);
 
   function setSelected(on: boolean) {
     selected = on;
     body.hidden = !on;
+    if (decoration) decoration.root.hidden = true;
+    web?.removeAttribute('aria-current');
     const active = on ? book : lookup;
     (on ? lookup : book).removeAttribute('aria-current');
     active.setAttribute('aria-current', 'page');
   }
 
+  function showDecoration() {
+    if (!decoration || !web) return;
+    selected = false;
+    body.hidden = true;
+    decoration.root.hidden = false;
+    lookup.removeAttribute('aria-current');
+    book.removeAttribute('aria-current');
+    web.setAttribute('aria-current', 'page');
+  }
+
+  function setDecorationAvailable(available: boolean) {
+    decorationAvailable = available;
+    for (const front of body.querySelectorAll<HTMLElement>('.moji-front'))
+      front.draggable = available;
+    for (const attach of body.querySelectorAll<HTMLButtonElement>('.moji-attach-button'))
+      attach.disabled = !available;
+    const hint = body.querySelector('.moji-drag-hint');
+    if (hint) updateDragHint(hint);
+  }
+
+  function updateDragHint(hint: Element) {
+    if (!decorationAvailable) {
+      hint.textContent = '이 페이지에서는 웹꾸를 사용할 수 없어요.';
+      return;
+    }
+    const icon = element('span', 'moji-attach-legend');
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', '웹꾸하기');
+    icon.append(createAttachIcon(doc));
+    const instruction = element('span', 'moji-attach-instruction');
+    instruction.append(icon, element('span', '', '버튼으로 붙여 보세요.'));
+    hint.replaceChildren(element('span', '', '모지를 끌어 놓거나'), instruction);
+  }
+
   function showList(returnTo?: StickerTheme, focus = true) {
     currentTheme = undefined;
-    inHistory = false;
     const title = heading('모지 스티커북');
     const titleRow = element('div', 'moji-list-heading');
     const helpButton = button('moji-info-button', '?');
@@ -224,6 +295,12 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void, ope
     const front = button('moji-face moji-front');
     front.setAttribute('aria-label', sticker.name + ' 뒷면 보기');
     front.append(createMojiImage(doc, sticker.art), element('strong', '', sticker.name));
+    if (decoration) {
+      front.draggable = decorationAvailable;
+      front.querySelector('img')!.draggable = false;
+      front.addEventListener('dragstart', (event) => decoration.startDrag(sticker.art, event));
+      front.addEventListener('dragend', decoration.endDrag);
+    }
     if (sticker.description) front.append(element('span', 'moji-description', sticker.description));
     const badge =
       recent && !viewed.has(sticker.art) ? element('span', 'moji-new', '방금 발견') : null;
@@ -267,16 +344,28 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void, ope
     popoverHeader.append(element('h2', '', record.word), close);
     popover.append(popoverHeader, description(record.word));
     back.append(facts, meaning);
+    const attach = decoration ? button('moji-attach-button') : undefined;
+    if (attach && decoration) {
+      attach.disabled = !decorationAvailable;
+      attach.title = '웹꾸하기';
+      attach.setAttribute('aria-label', sticker.name + ' 웹꾸하기');
+      attach.append(createAttachIcon(doc));
+      attach.addEventListener('click', (event) => {
+        event.stopPropagation();
+        void decoration.place(sticker.art);
+      });
+    }
 
-    function face(showBack: boolean, focus = true) {
+    function face(showBack: boolean) {
       item.dataset.face = showBack ? 'back' : 'front';
       front.inert = showBack;
       back.inert = !showBack;
+      if (attach) attach.hidden = showBack;
       if (showBack) {
         viewed.add(sticker.art);
         badge?.remove();
       }
-      if (focus) (showBack ? back : front).focus({ preventScroll: true });
+      (showBack ? back : front).focus({ preventScroll: true });
     }
     front.addEventListener('click', () => face(true));
     back.addEventListener('click', (event) => {
@@ -287,15 +376,14 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void, ope
       event.preventDefault();
       face(false);
     });
-    item.addEventListener('moji-restore-back', () => face(true, false));
     stage.append(front, back);
+    if (attach) stage.append(attach);
     item.append(stage, popover);
     return item;
   }
 
   function showTheme(theme: StickerTheme, focus = true) {
     currentTheme = theme;
-    inHistory = false;
     const title = heading(theme.name);
     const titleRow = element('div', 'moji-detail-nav');
     const back = button('moji-back');
@@ -353,61 +441,10 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void, ope
     const progressRow = element('div', 'moji-detail-progress-row');
     const count = owned(theme);
     progressRow.append(element('strong', '', '수집 현황 ' + count + ' / ' + theme.stickers.length));
-    const historyButton = button('moji-history-button', '발견한 단어 ' + words.length + '개 ›');
-    historyButton.addEventListener('click', () => {
-      const scroll = doc.scrollingElement?.scrollTop ?? 0;
-      const faces = [...list.querySelectorAll<HTMLElement>('[data-face="back"]')].map(
-        (card) => card.dataset.art,
-      );
-      showHistory(theme, () => {
-        showTheme(theme, false);
-        for (const art of faces) {
-          body
-            .querySelector('[data-art="' + art + '"]')
-            ?.dispatchEvent(new Event('moji-restore-back'));
-        }
-        body.querySelector<HTMLElement>('.moji-history-button')?.focus({ preventScroll: true });
-        if (doc.scrollingElement) doc.scrollingElement.scrollTop = scroll;
-      });
-    });
-    progressRow.append(historyButton);
     progress.append(progressRow, meter(count, theme.stickers.length, theme.name + ' 수집 진행도'));
-    body.replaceChildren(titleRow, intro, rule, progress, list);
-    if (focus) title.focus({ preventScroll: true });
-    if (focus && doc.scrollingElement) doc.scrollingElement.scrollTop = 0;
-  }
-
-  let returnToTheme: (() => void) | undefined;
-  function showHistory(theme: StickerTheme, back = returnToTheme, focus = true) {
-    inHistory = true;
-    returnToTheme = back;
-    const nav = element('div', 'moji-detail-nav');
-    const backButton = button('moji-back');
-    backButton.setAttribute('aria-label', '스티커로 돌아가기');
-    backButton.addEventListener('click', () => back?.());
-    const title = heading('발견한 단어');
-    const copy = element('div', '');
-    copy.append(title, element('span', 'moji-description', theme.name));
-    nav.append(backButton, copy);
-    const list = element('ul', 'moji-history');
-    list.setAttribute('aria-label', '발견한 단어 목록');
-    for (const record of history(theme).reverse()) {
-      const item = element('li', '');
-      const details = element('details', '');
-      const row = element('summary', '');
-      row.append(
-        element('strong', '', record.word),
-        element('span', 'moji-more', '뜻 보기'),
-        element('span', 'moji-less', '접기'),
-      );
-      details.append(row, description(record.word));
-      item.append(details);
-      list.append(item);
-    }
-    body.replaceChildren(
-      nav,
-      list.children.length ? list : element('p', 'moji-description', '아직 발견한 단어가 없어요.'),
-    );
+    const dragHint = decoration && count ? element('p', 'moji-drag-hint') : undefined;
+    if (dragHint) updateDragHint(dragHint);
+    body.replaceChildren(titleRow, intro, rule, progress, ...(dragHint ? [dragHint] : []), list);
     if (focus) title.focus({ preventScroll: true });
     if (focus && doc.scrollingElement) doc.scrollingElement.scrollTop = 0;
   }
@@ -424,6 +461,12 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void, ope
   return {
     open,
     setSelected,
+    showDecoration,
+    setDecorationAvailable,
+    setBookAvailable(available: boolean) {
+      book.hidden = !available;
+      if (web) tabs.style.gridTemplateColumns = `repeat(${available ? 3 : 2}, minmax(0, 1fr))`;
+    },
     setRecords(next: readonly Discovery[]) {
       const canAnimate = receivedRecords;
       receivedRecords = true;
@@ -450,8 +493,7 @@ export function createStickerbook(root: HTMLElement, openLookup: () => void, ope
         else if (canAnimate && !completed.has(theme)) pendingCelebrations.add(theme.id);
       }
       if (!selected || root.hidden) return;
-      if (currentTheme && inHistory) showHistory(currentTheme, returnToTheme, false);
-      else if (currentTheme) showTheme(currentTheme, false);
+      if (currentTheme) showTheme(currentTheme, false);
       else showList(undefined, false);
     },
   };

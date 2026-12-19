@@ -7,6 +7,12 @@ import type { Discovery } from './stickerbook/collection';
 import { createMojiImage, createStickerbook } from './stickerbook/view';
 import { STICKERBOOK_CSS } from './stickerbook/styles';
 import type { TabLookupResult } from './context-lookup';
+import {
+  createDecorationPanel,
+  DECORATION_PANEL_CSS,
+  type DecorationPanelActions,
+} from './decoration/panel';
+import type { DecorationState } from './decoration/state';
 
 export interface SidepanelView {
   showSelection(selection: string): void;
@@ -16,6 +22,9 @@ export interface SidepanelView {
   setGameAvailable(enabled: boolean): void;
   setTheme(theme: ThemeSetting): void;
   isStickerbookOpen(): boolean;
+  isDecorationOpen(): boolean;
+  setDecorationState(state: DecorationState | undefined): void;
+  setDecorationWebsite(origin: string | undefined, pending?: boolean): void;
   clear(): void;
 }
 
@@ -25,6 +34,7 @@ export function createSidepanelView(
   lookup: (query: string) => Promise<LookupResult>,
   onOpenLookup?: () => void,
   onOpenStickerbook?: () => void,
+  decorationActions?: DecorationPanelActions,
 ): SidepanelView {
   const host = doc.createElement('main');
   host.dataset.theme = DEFAULT_SETTINGS.theme;
@@ -32,6 +42,7 @@ export function createSidepanelView(
   const style = doc.createElement('style');
   style.textContent = `${OVERLAY_CSS}
     ${STICKERBOOK_CSS}
+    ${DECORATION_PANEL_CSS}
     :host { display: block; min-height: 100vh; box-sizing: border-box; padding: 12px; background: var(--dnf-surface-alt); }
     .card { position: static; width: 100%; max-height: calc(100vh - 24px); box-shadow: none; }
     .empty:not([hidden]) { display: grid; justify-items: center; gap: 10px; margin: 0; padding: 28px 8px; color: var(--dnf-muted); font-size: 13px; line-height: 1.5; text-align: center; }
@@ -45,7 +56,26 @@ export function createSidepanelView(
   card.dataset.role = 'card';
   const stickerRoot = doc.createElement('section');
   stickerRoot.hidden = true;
-  const stickerbook = createStickerbook(stickerRoot, showLookup, () => showStickerbook());
+  const decoration = decorationActions ? createDecorationPanel(doc, decorationActions) : undefined;
+  const stickerbook = createStickerbook(
+    stickerRoot,
+    showLookup,
+    () => showStickerbook(),
+    decoration && decorationActions
+      ? {
+          root: decoration.root,
+          open: showDecoration,
+          startDrag: decorationActions.startDrag,
+          endDrag: decorationActions.endDrag,
+          place: decorationActions.place,
+        }
+      : undefined,
+  );
+  if (decoration) {
+    stickerRoot.hidden = false;
+    stickerbook.setBookAvailable(false);
+    stickerbook.setSelected(false);
+  }
   shadow.append(style, stickerRoot, empty);
   doc.body.append(host);
 
@@ -53,7 +83,7 @@ export function createSidepanelView(
   let currentQuery = '';
   let meaningRoot: { query: string; result: LookupResult } | null = null;
   let gameAvailable = false;
-  let screen: 'context' | 'stickerbook' = 'context';
+  let screen: 'context' | 'stickerbook' | 'decoration' = 'context';
 
   function resetLookup(): void {
     requestId += 1;
@@ -67,6 +97,7 @@ export function createSidepanelView(
     screen = 'context';
     empty.hidden = false;
     stickerbook.setSelected(false);
+    decorationActions?.screenChanged();
   }
 
   function showStickerbook(rewardArt?: number): void {
@@ -78,16 +109,28 @@ export function createSidepanelView(
     stickerRoot.hidden = false;
     stickerbook.open(rewardArt);
     if (opening) onOpenStickerbook?.();
+    decorationActions?.screenChanged();
+  }
+
+  function showDecoration(): void {
+    if (!decoration) return;
+    resetLookup();
+    screen = 'decoration';
+    empty.hidden = true;
+    stickerRoot.hidden = false;
+    stickerbook.showDecoration();
+    decorationActions?.screenChanged();
   }
 
   function showLookup(): void {
-    if (screen === 'stickerbook') close();
+    if (screen !== 'context') close();
     onOpenLookup?.();
   }
 
   function show(query: string, state: CardState, isDetail = false): void {
     empty.hidden = true;
     stickerbook.setSelected(false);
+    decorationActions?.screenChanged();
     if (!card.isConnected) shadow.append(card);
     renderCard(card, query, state, {
       onClose: close,
@@ -156,15 +199,22 @@ export function createSidepanelView(
     setGameAvailable(enabled) {
       if (gameAvailable === enabled) return;
       gameAvailable = enabled;
-      stickerRoot.hidden = !enabled;
-      if (enabled && !card.isConnected) showStickerbook();
-      else if (!enabled && screen !== 'context') close();
-      else stickerbook.setSelected(false);
+      stickerRoot.hidden = !enabled && !decoration;
+      stickerbook.setBookAvailable(enabled);
+      if (enabled && !card.isConnected && screen !== 'decoration') showStickerbook();
+      else if (!enabled && screen === 'stickerbook') close();
+      else if (screen !== 'decoration') stickerbook.setSelected(false);
     },
     setTheme(theme) {
       host.dataset.theme = theme;
     },
     isStickerbookOpen: () => screen === 'stickerbook',
+    isDecorationOpen: () => screen === 'decoration',
+    setDecorationState: (state) => decoration?.setState(state),
+    setDecorationWebsite(origin, pending) {
+      decoration?.setWebsite(origin, pending);
+      stickerbook.setDecorationAvailable(Boolean(origin));
+    },
     clear() {
       if (screen === 'context') close();
     },

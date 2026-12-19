@@ -92,7 +92,7 @@ export const STICKERBOOK_CSS = `
 .moji-detail > .moji-image { height: 68px; }
 .moji-detail-summary { display: grid; gap: 5px; }
 .moji-detail-summary .moji-progress { margin-top: 2px; }
-.moji-stickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; }
+.moji-stickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px 8px; }
 .moji-sticker { min-width: 0; display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; }
 .moji-sticker-play { display: grid; width: 100%; min-width: 0; justify-items: center; align-content: start; gap: 3px; padding: 0; border: 0; border-radius: 8px; background: transparent; }
 .moji-sticker-play > .moji-image, .moji-placeholder { width: min(100%, 104px); height: 71px; }
@@ -155,16 +155,13 @@ export const STICKERBOOK_CSS = `
   .moji-rule-copy strong { font-size: 12px; }
 }
 .moji-theme-progress { display: grid; gap: 5px; margin-bottom: 9px; font-size: 12px; }
-.moji-history-button { border: 0; border-radius: 5px; padding: 3px 5px; background: transparent; color: var(--dnf-tag-text) !important; }
-.moji-history-button:hover { background: var(--dnf-accent-soft); }
 .moji-sticker { min-height: 130px; align-content: stretch; justify-items: stretch; }
 .moji-empty-slot { place-content: center; place-items: center; gap: 5px; border: 1px solid var(--dnf-divider); border-radius: 10px; background: var(--dnf-surface); }
 .moji-empty-slot .moji-placeholder { width: 44px; height: 38px; }
 .moji-empty-slot .moji-description { font-size: 11px; }
 .moji-empty-slot[aria-current='step'] { border-color: var(--dnf-accent); background: var(--dnf-accent-soft); }
 .moji-empty-slot[aria-current='step'] .moji-description { color: var(--dnf-tag-text); font-weight: 700; }
-.moji-flip { perspective: 900px; }
-.moji-flip-stage { display: grid; min-width: 0; transform-style: preserve-3d; transition: transform 300ms ease-in-out; }
+.moji-flip-stage { position: relative; display: grid; min-width: 0; transform-style: preserve-3d; transition: transform 300ms ease-in-out; }
 .moji-flip[data-face='back'] .moji-flip-stage { transform: rotateY(180deg); }
 button.moji-face, .moji-face { position: relative; grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; border: 1px solid var(--dnf-divider); border-radius: 10px; background: var(--dnf-surface); padding: 9px 6px; backface-visibility: hidden; }
 .moji-front { gap: 6px; }
@@ -176,18 +173,11 @@ button.moji-face, .moji-face { position: relative; grid-area: 1 / 1; display: fl
 .moji-facts dt { color: var(--dnf-muted); }
 .moji-facts dd { margin: 0; overflow-wrap: anywhere; }
 .moji-book .moji-meaning-button { align-self: stretch; min-height: 28px; margin-top: 9px; border: 1px solid var(--dnf-accent-line); border-radius: 7px; color: var(--dnf-tag-text); background: var(--dnf-accent-soft); font-size: 11px; }
-.moji-new { position: absolute; inset: 4px 4px auto auto; border-radius: 6px; padding: 2px 4px; background: var(--dnf-accent-soft); color: var(--dnf-tag-text); font-size: 10px; }
+.moji-new { position: absolute; inset: 4px auto auto 4px; border-radius: 6px; padding: 2px 4px; background: var(--dnf-accent-soft); color: var(--dnf-tag-text); font-size: 10px; }
 .moji-meaning-popover { position: fixed; inset: 0; box-sizing: border-box; width: min(308px, calc(100vw - 24px)); max-height: min(380px, calc(100dvh - 24px)); margin: auto; padding: 13px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--dnf-border); border-radius: 12px; background: var(--dnf-surface); color: var(--dnf-text); box-shadow: var(--dnf-shadow); text-align: left; }
 .moji-meaning-popover header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--dnf-divider); }
 .moji-meaning-popover h2 { margin: 0; font-size: 15px; }
 .moji-book .moji-meaning-close { width: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; font-size: 20px; }
-.moji-history { list-style: none; margin: 0; padding: 4px 11px; border: 1px solid var(--dnf-divider); border-radius: 10px; background: var(--dnf-surface); }
-.moji-history li + li { border-top: 1px solid var(--dnf-divider); }
-.moji-history summary { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; list-style: none; }
-.moji-history summary::-webkit-details-marker { display: none; }
-.moji-history summary span { color: var(--dnf-tag-text); }
-.moji-history .moji-less, .moji-history details[open] .moji-more { display: none; }
-.moji-history details[open] .moji-less { display: inline; }
 .moji-definition p { margin: 8px 0; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .moji-definition .moji-example { color: var(--dnf-muted); }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

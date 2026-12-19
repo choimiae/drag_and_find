@@ -182,12 +182,21 @@ test('단어를 주우면 패널 없이 테마별 스티커를 지급하고 기�
   await expect(panel.locator('[aria-current="step"]')).toHaveCount(0);
   await panel.reload();
   await expect(stats).toHaveAttribute('value', '4');
-  await panel.getByRole('button', { name: '발견한 단어 4개' }).click();
-  const found = panel.getByRole('list', { name: '발견한 단어 목록' });
-  await expect(found.locator('summary strong')).toHaveText(['기념사진', '가능성', '경험', '경제']);
-  const possibility = found.locator('details').filter({ hasText: '가능성' });
-  await possibility.getByText('뜻 보기').click();
-  await expect(possibility).toContainText(/가능한|가능함|이루어질|될 수 있/);
+  await expect(panel.locator('.moji-detail-progress-row')).toHaveText('수집 현황 4 / 4');
+  await expect(panel.getByRole('button', { name: /발견한 단어.*개/ })).toHaveCount(0);
+  for (const [name, word] of [
+    ['발견 모지', '경제'],
+    ['탐험가 모지', '경험'],
+    ['책벌레 모지', '가능성'],
+    ['지식 모지', '기념사진'],
+  ] as const) {
+    await panel.getByRole('button', { name: `${name} 뒷면 보기` }).click();
+    await expect(panel.getByRole('group', { name: `${name} 뒷면` })).toContainText(word);
+  }
+  await panel.getByRole('group', { name: '책벌레 모지 뒷면' }).getByText('뜻 보기').click();
+  await expect(panel.getByRole('dialog', { name: '가능성' })).toContainText(
+    /가능한|가능함|이루어질|될 수 있/,
+  );
 
   await page.bringToFront();
   await collect('기준');

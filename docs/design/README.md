@@ -9,10 +9,16 @@
 - [모지 스티커북 확정 시안](mockups/moji-stickerbook-approved.jpg)의 승인 범위는 테마 목록과 탐험 모지 상세 화면이다. 수집 수는 화면 검수용 예시다. [ChatGPT 공유 원본](https://chatgpt.com/s/m_6b169a0301dc8191bf72c4dee0c21b1a)
 - [모지 스티커북 그리드 시안](mockups/moji-stickerbook-grid-approved.jpg)은 테마 목록의 2열 배치와 전체 진행률 영역에 적용한다. [ChatGPT 공유 원본](https://chatgpt.com/s/m_6b169fe3921481918c0ce93ac2ff86a7)
 - [테마 탐험 카드 시안](mockups/moji-theme-exploration-approved.png)은 테마 상세에서 대표 모지·초성·목표·탐험 시작을 한 카드에 모으는 구성에 적용한다. 수치는 검토용 예시다. [개편 검토안](../superpowers/plans/2026-12-08-moji-exploration.md)
+- 2026-12-19 모지 웹꾸의 독립 탭, 전역 표시·잠금, 꾸민 사이트 목록, 스티커북 직접 드래그 및 `웹꾸하기`, 잠금 해제 후 배치 삭제 흐름을 사용자가 승인했다. [웹꾸 설정](mockups/moji-web-decoration-locked.png) · [편집](mockups/moji-web-decoration-unlocked.png) · [삭제 확인](mockups/moji-web-decoration-delete.png) · [스티커북](mockups/moji-web-decoration-book-drag.png) · [웹꾸하기](mockups/moji-web-decoration-book-action.png) · [상세 설계](../superpowers/specs/2026-12-19-moji-web-decoration-design.md)
+- 웹꾸하기 버튼을 스티커 앞면 오른쪽 위의 작은 스티커＋ 아이콘으로 옮기는 [앞면·뒷면 수정안](mockups/moji-web-decoration-icon-preview.png)이 승인되었다. 사용자 요청에 따라 사용 안내에도 같은 아이콘을 표시한다. `방금 발견`은 왼쪽 위로 옮기고, 뒷면은 기록과 `뜻 보기`를 표시하며 뒤집기 중 카드 높이는 일정하게 유지한다.
+
+- 모지를 붙이자마자 선택하고 편집하며, 회전·삭제·완료 체크 아이콘의 크기와 정렬을 통일한 [자동 편집 조작 시안](mockups/moji-web-decoration-auto-edit.png)이 승인되었다. 웹꾸 설정의 명칭은 `스티커 편집`으로 변경한다.
+- 수집 현황의 별도 발견 단어 링크 및 목록을 제거하는 [수집 현황 중심 시안](mockups/moji-stickerbook-progress-only.png)이 승인되었다. 스티커 뒷면에서 발견 단어와 뜻을 확인하며, 예전 단어 기록 링크도 표시하지 않는다.
 
 ## 검토 중인 화면 시안
 
-- 최신 모지 스티커북 브라우저 시안은 초성에 따른 자동 수집, 테마당 최대 네 장, 제자리에서 뒤집는 카드, 테마별 발견 단어 목록을 기준으로 한다. 실제 확장 구현 검수용 기준은 [수집 콘텐츠 검토안](../superpowers/plans/2026-12-09-moji-collection-content.md)에 있다. [378px 라이트 시안](mockups/moji-collection-light.png) · [300px 다크 시안](mockups/moji-collection-dark.png)
+- 모지 웹꾸 이전 검토 이력은 [독립 웹꾸 탭 수정안](mockups/moji-web-decoration-tab.png), [스티커북에서 바로 끌어 붙이기 수정안](mockups/moji-web-decoration-direct.png), [패널과 사이트 관리 최초안](mockups/moji-web-decoration-panels.png) · [꾸미기와 일반 모드](mockups/moji-web-decoration-edit.png) · [상세 및 이용 상태](mockups/moji-web-decoration-states.png)에서 확인할 수 있다. 승인된 시안은 위 승인 기록을 기준으로 한다.
+- 이전 모지 스티커북 브라우저 시안은 초성에 따른 자동 수집, 테마당 최대 네 장, 제자리에서 뒤집는 카드와 당시 테마별 발견 단어 목록을 보여 준다. 최신 구현 검수용 기준은 [수집 콘텐츠 검토안](../superpowers/plans/2026-12-09-moji-collection-content.md)에 있다. [378px 라이트 시안](mockups/moji-collection-light.png) · [300px 다크 시안](mockups/moji-collection-dark.png)
 - [단어 하나당 모지 하나](mockups/moji-discovery-word-preview.png)는 완성 단어를 주웠을 때의 웹페이지 발견 카드와 스티커북의 `방금 발견` 표시를 동시에 보여 주는 브라우저 시안이다. 적용 범위와 확인 후 표시가 사라지는 기준은 [개편 검토안](../superpowers/plans/2026-12-08-moji-exploration.md)에 있다.
 
 ## 모지 첫 단어 줍기와 사용법
@@ -46,6 +52,18 @@ Use case: identity-preserve. Asset type: a single collectible sticker for the sa
 ```
 
 ## 구현 검수 자료
+
+### 모지 웹꾸
+
+별도 발견 단어 링크를 제거한 수집 현황은 [378px 라이트](review/moji-web-decoration/web-decoration-icon-front-378.png)와 [300px 다크](review/moji-web-decoration/web-decoration-icon-front-300.png)에서 확인할 수 있다. 승인된 수집 현황 중심 시안과 진행률·안내·카드 배치를 비교했다.
+
+[실제 Chromium 자동 편집 화면](review/moji-web-decoration/web-decoration-auto-edit.png)은 승인 시안과 동일한 회전·삭제·완료 아이콘 및 크기 조절 손잡이를 확인하기 위한 캡처다. 검수용 웹페이지 본문과 모지 위치는 시안과 다르며, 실제 조작 버튼의 크기와 SVG 중심 좌표는 E2E에서 검증한다.
+
+Chromium에서 실제 확장의 378px 라이트 패널과 300px 다크 확인창, 스티커 회전·크기 조절 뒤 편집 화면을 확인했다. 승인 시안의 공통 설정 두 개, 펼침 사이트 목록, 카드 앞면의 `웹꾸하기`, 선택 모지의 테두리·회전·크기·삭제 조작과 일치한다. 기존 테마 소개와 수집 진행도 스타일을 그대로 사용했다. 격리된 실제 Chromium 창에서 사이드 패널에서 페이지로 직접 드래그한 모지의 저장 및 표시도 확인했다.
+
+[웹꾸 탭 · 378px 라이트](review/moji-web-decoration/web-decoration-light.png) · [스티커북 뒷면](review/moji-web-decoration/web-decoration-book-light.png) · [웹페이지 편집](review/moji-web-decoration/web-decoration-edit.png) · [전체 삭제 · 300px 다크](review/moji-web-decoration/web-decoration-delete-dark.png) · [실제 네이티브 드롭](review/moji-web-decoration/web-decoration-native-drop.png)
+
+앞면 아이콘과 안내의 같은 아이콘을 추가한 후 두 카드 면의 높이와 뒤집기 도중 격자 위치를 검수했다. 378px 라이트와 300px 다크에서 카드의 격자 및 표시 높이가 모두 일정했으며, 아이콘을 눌러도 카드가 뒤집히지 않는다. [라이트 앞면](review/moji-web-decoration/web-decoration-icon-front-378.png) · [라이트 뒷면](review/moji-web-decoration/web-decoration-icon-back-378.png) · [다크 앞면](review/moji-web-decoration/web-decoration-icon-front-300.png) · [다크 뒷면](review/moji-web-decoration/web-decoration-icon-back-300.png)
 
 ### 테마 완료 카드
 

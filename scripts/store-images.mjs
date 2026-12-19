@@ -275,6 +275,10 @@ try {
   const themeList = await page.screenshot();
   await theme.click();
   await page.getByRole('heading', { name: '탐험 모지' }).waitFor();
+  const decoratedArticle = await context.newPage();
+  await decoratedArticle.goto(`${BLOG_ORIGIN}/post`);
+  await decoratedArticle.bringToFront();
+  await page.locator('.moji-front[draggable="true"]').first().waitFor();
   const themeDetail = await page.screenshot();
 
   await page.setViewportSize(SCREENSHOT_SIZE);

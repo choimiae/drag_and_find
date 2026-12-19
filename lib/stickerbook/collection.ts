@@ -1,13 +1,11 @@
 import { dictionaryUrl } from '../game/dictionary';
 import { GAME_STATE_KEY, isRecord, isSelectionText } from '../game/messages';
-import { MISSIONS } from '../game/missions';
 import { getInitial } from '../game/rules';
 import type { KeyValueArea } from '../storage';
-import { getMissionReward, MOJI_THEMES, stickerWordLength } from './data';
+import { MOJI_THEMES, stickerWordLength } from './data';
+import { COLLECTION_KEY, readCollectionRecords, type Discovery } from './records';
 
-export const COLLECTION_KEY = 'moji-collection';
-
-export type Discovery = { word: string; themeId: string; collectedAt: number; art?: number };
+export { COLLECTION_KEY, readCollectionRecords, type Discovery } from './records';
 export type CollectionRequest =
   { type: 'moji:get' | 'moji:reset' } | { type: 'moji:collect'; text: string };
 export type CollectionResponse =
@@ -56,46 +54,11 @@ function matchCollection(text: string) {
   return { status: 'not_in_dictionary' } as const;
 }
 
-function migrateLegacy(value: unknown): Discovery[] {
-  if (!isRecord(value) || value.schemaVersion !== 1 || !Array.isArray(value.words)) return [];
-  const records: Discovery[] = [];
-  for (const mission of MISSIONS) {
-    const award = getMissionReward(mission.id);
-    const words = value.words.filter(
-      (entry) =>
-        isRecord(entry) &&
-        entry.missionId === mission.id &&
-        typeof entry.word === 'string' &&
-        typeof entry.collectedAt === 'number' &&
-        Number.isFinite(entry.collectedAt),
-    );
-    words.forEach((entry, index) =>
-      records.push({
-        word: entry.word,
-        themeId: mission.id,
-        collectedAt: entry.collectedAt,
-        ...(index === mission.goal - 1 && award ? { art: award.art } : {}),
-      }),
-    );
-  }
-  return records;
-}
-
-function isDiscovery(entry: unknown): entry is Discovery {
-  return (
-    isRecord(entry) &&
-    typeof entry.word === 'string' &&
-    typeof entry.themeId === 'string' &&
-    typeof entry.collectedAt === 'number' &&
-    Number.isFinite(entry.collectedAt) &&
-    (entry.art === undefined || Number.isSafeInteger(entry.art))
-  );
-}
-
 export function createCollection(
   area: KeyValueArea,
   enabled: () => Promise<boolean>,
   now = Date.now,
+  reset = () => area.set({ [COLLECTION_KEY]: [], [GAME_STATE_KEY]: null }),
 ) {
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -103,17 +66,13 @@ export function createCollection(
     const result = queue
       .then(async (): Promise<CollectionResponse> => {
         if (request.type === 'moji:reset') {
-          await area.set({ [COLLECTION_KEY]: [], [GAME_STATE_KEY]: null });
+          await reset();
           return { status: 'ok', records: [] };
         }
         if (!(await enabled())) return { status: 'disabled' };
         const match = request.type === 'moji:collect' ? matchCollection(request.text) : null;
         if (match && match.status !== 'matched') return match;
-        const stored = (await area.get(COLLECTION_KEY))[COLLECTION_KEY];
-        if (stored !== undefined && (!Array.isArray(stored) || !stored.every(isDiscovery))) {
-          return { status: 'storage_error' };
-        }
-        const records = stored ?? migrateLegacy((await area.get(GAME_STATE_KEY))[GAME_STATE_KEY]);
+        const records = await readCollectionRecords(area);
         if (request.type === 'moji:get') return { status: 'ok', records };
         if (!match) return { status: 'invalid' };
         const { word, theme, themeId, initial } = match;
