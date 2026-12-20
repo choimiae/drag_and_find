@@ -22,7 +22,7 @@ export default defineConfig({
     return {
       name: mode === 'development' ? 'Drag and Find [DEV]' : 'Drag and Find',
       description:
-        '모르는 단어를 드래그하고 아이콘 또는 Alt+Shift+F를 누르면 네이버 백과 또는 위키백과 설명을 보여 줍니다.',
+        '모르는 단어를 드래그해 뜻을 확인하고, 발견한 단어로 모은 모지 스티커로 웹페이지를 꾸며 보세요.',
       homepage_url: 'https://github.com/choimiae/drag_and_find',
       permissions: ['storage', 'contextMenus', 'sidePanel'],
       web_accessible_resources: [

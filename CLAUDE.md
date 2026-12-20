@@ -36,21 +36,25 @@
 
 ## 빌드/검증 명령
 
-처음 한 번: Node 22와 pnpm 12가 필요하다. `pnpm install` 후 `pnpm exec playwright install chromium`을 실행한다(`pnpm test:e2e`에 필요).
+처음 한 번: Node 22와 pnpm 12가 필요하다. `WXT_LOOKUP_API_URL`에 운영 Worker 주소를 지정한 뒤 `pnpm install --frozen-lockfile`과 `pnpm exec playwright install chromium`을 실행한다(`pnpm test:e2e`에 필요). 정확한 설치·빌드 방법은 [README](README.md#개발)를 따른다.
 
 | 목적 | 명령 |
 |---|---|
-| 개발(크롬 자동 실행·변경 즉시 반영) | `pnpm dev` |
-| 빌드 (`.output/chrome-mv3/`) | `pnpm build` |
+| 개발(크롬 자동 실행·변경 즉시 반영) | `pnpm dev` 또는 `pnpm dev:worker` |
+| 빌드 (`.output/chrome-mv3/`) | Worker 주소를 지정한 `pnpm build` 또는 `pnpm build:dev` |
 | 단위 테스트 | `pnpm test` |
 | E2E 테스트 (빌드 포함) | `pnpm test:e2e` |
 | 타입 검사 | `pnpm compile` |
 | 린트 | `pnpm lint` |
 | 포맷 검사 / 적용 | `pnpm format:check` / `pnpm format` |
-| 웹스토어 업로드용 zip | `pnpm zip` |
+| 웹스토어 업로드용 zip | Worker 주소를 지정한 `pnpm zip` 또는 `pnpm zip:store` |
+| 운영 Worker 조회 확인 | `pnpm worker:check:live` |
+| 관리자 화면 빌드·미리보기 | `pnpm admin:build` / `pnpm admin:preview` |
 | 확장 아이콘 PNG 다시 만들기 (`assets/icon.svg` 수정 후) | `pnpm icons` |
 | 스토어 이미지 다시 만들기 | `pnpm store:images` |
 
 커밋 전 전체 검증: `pnpm format:check && pnpm lint && pnpm compile && pnpm test && pnpm test:e2e`
 
-크롬에 직접 올려 보기: `pnpm build` → `chrome://extensions` → 개발자 모드 → "압축해제된 확장 프로그램을 로드합니다" → `.output/chrome-mv3` 선택
+크롬에 직접 올려 보기: Worker 주소 지정 후 `pnpm build` → `chrome://extensions` → 개발자 모드 → "압축해제된 확장 프로그램을 로드합니다" → `.output/chrome-mv3` 선택. 이미 이 폴더를 로드했다면 다시 빌드한 후 확장의 새로고침 버튼을 누르고 웹페이지를 새로고침한다.
+
+제품 기능, 승인 화면 및 현재 출시·검증 상태는 [PRODUCT](docs/PRODUCT.md), [DESIGN](docs/DESIGN.md), [PROGRESS](docs/PROGRESS.md)를 먼저 확인한다. 관리자 통계의 스키마 적용은 [관리자 운영 설정](docs/admin/SETUP.md)을 참고한다.

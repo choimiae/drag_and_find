@@ -2,6 +2,18 @@
 
 구현 기준과 승인 범위는 [디자인 문서](../DESIGN.md)를 따른다. 이 목록에는 원본, 검토 시안, 화면 캡처의 위치를 기록한다.
 
+## 최신 구현 화면 · 2026-12-20
+
+| 검수 대상 | 라이트 | 다크·보조 화면 |
+| --- | --- | --- |
+| 스티커북 상세·웹꾸하기 | [378px](review/moji-web-decoration/web-decoration-icon-front-378.png) | [300px](review/moji-web-decoration/web-decoration-icon-front-300.png) |
+| 스티커 뒷면 | [378px](review/moji-web-decoration/web-decoration-icon-back-378.png) | [300px](review/moji-web-decoration/web-decoration-icon-back-300.png) |
+| 웹꾸 설정·선택 편집 | [웹꾸 설정](review/moji-web-decoration/web-decoration-light.png) | [배치 직후 편집](review/moji-web-decoration/web-decoration-auto-edit.png) · [전체 삭제](review/moji-web-decoration/web-decoration-delete-dark.png) |
+| 웹꾸 사용법 | [378px](review/moji-web-decoration/web-decoration-guide-light.png) | [300px](review/moji-web-decoration/web-decoration-guide-dark.png) |
+| 관리자 웹꾸 이용 통계(예시 수치) | [1280px](review/admin-decoration-usage-light.png) | [390px](review/admin-decoration-usage-dark.png) |
+
+위 화면은 실제 실행 및 검수 캡처다. 아래에는 승인된 수정안과 과거 검토 이력을 함께 보관한다.
+
 ## 승인 기록이 있는 레퍼런스
 
 - [캐릭터 원본 시트](characters/sticker-character-sheet.jpg)는 공유 시안의 로컬 보관본이다. 초성 미션 설계 작업본에 사용자가 확인한 캐릭터를 스티커북에 사용한다고 기록돼 있다. 승인 범위는 원본의 캐릭터 그림에 적용한다. [ChatGPT 공유 원본](https://chatgpt.com/s/m_6b0fffa7444481919911e7ee2ce14c36)
