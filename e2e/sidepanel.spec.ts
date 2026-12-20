@@ -113,7 +113,7 @@ test('테마 목록은 한 열이고 상세 도감은 두 열에 네 장을 표�
   await helpButton.press('Enter');
   await expect(guide.getByRole('listitem')).toHaveCount(3);
   await expect(page.getByText('안녕, 나는 모지야!')).toBeVisible();
-  const guideMoji = page.locator('.moji-help-greeting img');
+  const guideMoji = page.locator('#moji-stickerbook-help .moji-help-greeting img');
   await expect
     .poll(() => guideMoji.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);

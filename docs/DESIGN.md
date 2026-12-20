@@ -58,6 +58,8 @@
 
 ## 모지 웹꾸
 
+2026-12-20 승인된 [웹꾸 사용법 라이트 시안](design/mockups/moji-web-decoration-guide-light.png)과 [다크 시안](design/mockups/moji-web-decoration-guide-dark.png)은 기존 스티커북 도움말의 `?`, 말풍선과 번호 안내를 재사용한다. `웹꾸 설정`의 오른쪽에서 펼치고 다시 누르거나 Escape로 닫는다. 붙이기, 위치·크기·회전, 완료와 삭제를 실제 조작 아이콘으로 안내하고 다시 편집하는 방법을 설명한다. 초기 상태에서는 접혀 있다.
+
 2026-12-19 추가 승인된 [자동 편집 화면](design/mockups/moji-web-decoration-auto-edit.png)에 따라 새 모지를 붙이면 표시가 켜져 있을 때 바로 선택하고 편집한다. 회전, 삭제, 완료 체크는 모두 27px 원형 버튼과 가운데 정렬된 17px SVG 아이콘을 사용한다. 완료 체크를 누르면 일반 상태로 돌아간다. 웹꾸 탭의 `스티커 편집` 스위치는 이 상태에 연동한다. 아래 잠금 시안의 스위치 명칭 및 편집 진입 방식에는 이 수정안을 우선 적용한다.
 
 2026-12-19 승인 화면은 [웹꾸 설정과 꾸민 사이트](design/mockups/moji-web-decoration-locked.png), [잠금 해제](design/mockups/moji-web-decoration-unlocked.png), [전체 삭제 확인](design/mockups/moji-web-decoration-delete.png), [스티커북 앞면·뒷면 수정안](design/mockups/moji-web-decoration-icon-preview.png)을 기준으로 한다. 스티커북에서 획득한 모지의 앞면을 끌거나 오른쪽 위의 `웹꾸하기` 아이콘으로 붙인다. 안내에 같은 아이콘을 표시한다. `방금 발견`은 왼쪽 위로 옮기고, 뒷면에는 기록과 `뜻 보기`를 표시한다. 카드 격자 행을 같은 높이로 유지하고 원근 효과 없이 뒤집어 전환 중 세로 크기가 변하지 않도록 한다. 웹꾸 탭의 표시·잠금은 전체 웹사이트에 적용하고 꾸민 웹사이트 목록에서는 사이트 주소와 배치 수를 확인하고 다시 방문한다. 잠금을 풀면 페이지 위에서 선택한 모지의 파란 테두리, 크기 및 회전 손잡이, 삭제 버튼을 표시한다. 일반 상태에는 모지 이미지만 표시한다. 전체 삭제는 현재 사이트에만 적용하며 확인창을 연다. [최신 승인 정책](superpowers/specs/2026-12-19-moji-web-decoration-design.md#표시잠금-중심-수정안)

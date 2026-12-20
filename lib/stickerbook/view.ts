@@ -2,6 +2,7 @@ import meanings from '../game/data/meanings.json';
 import { mojiImageUrl } from './art';
 import type { Discovery } from './collection';
 import { MOJI_THEMES, stickerWordLength, type StickerTheme } from './data';
+import { createDecorationIcon } from '../decoration/icons';
 
 const dictionary: Readonly<Record<string, readonly { definition: string; example?: string }[]>> =
   meanings.entries;
@@ -12,24 +13,6 @@ export function createMojiImage(doc: Document, art: number): HTMLImageElement {
   node.alt = '';
   node.src = mojiImageUrl(art);
   return node;
-}
-
-function createAttachIcon(doc: Document): SVGSVGElement {
-  const namespace = 'http://www.w3.org/2000/svg';
-  const svg = doc.createElementNS(namespace, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.8');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  const outline = doc.createElementNS(namespace, 'path');
-  outline.setAttribute('d', 'M5 3h14a2 2 0 0 1 2 2v9l-7 7H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z');
-  const fold = doc.createElementNS(namespace, 'path');
-  fold.setAttribute('d', 'M14 21v-5a2 2 0 0 1 2-2h5M7 9h6M10 6v6');
-  svg.append(outline, fold);
-  return svg;
 }
 
 export function createStickerbook(
@@ -191,7 +174,7 @@ export function createStickerbook(
     const icon = element('span', 'moji-attach-legend');
     icon.setAttribute('role', 'img');
     icon.setAttribute('aria-label', '웹꾸하기');
-    icon.append(createAttachIcon(doc));
+    icon.append(createDecorationIcon(doc, 'attach'));
     const instruction = element('span', 'moji-attach-instruction');
     instruction.append(icon, element('span', '', '버튼으로 붙여 보세요.'));
     hint.replaceChildren(element('span', '', '모지를 끌어 놓거나'), instruction);
@@ -349,7 +332,7 @@ export function createStickerbook(
       attach.disabled = !decorationAvailable;
       attach.title = '웹꾸하기';
       attach.setAttribute('aria-label', sticker.name + ' 웹꾸하기');
-      attach.append(createAttachIcon(doc));
+      attach.append(createDecorationIcon(doc, 'attach'));
       attach.addEventListener('click', (event) => {
         event.stopPropagation();
         void decoration.place(sticker.art);

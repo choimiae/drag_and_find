@@ -1,6 +1,7 @@
 import { MOJI_THEMES } from '../stickerbook/data';
 import { OVERLAY_CSS } from '../ui/styles';
 import { DEFAULT_SETTINGS, type ThemeSetting } from '../settings';
+import { createDecorationIcon } from './icons';
 import {
   MOJI_DRAG_PREFIX,
   MOJI_DRAG_TYPE,
@@ -198,7 +199,7 @@ export function createDecorationOverlay(deps: {
     className: string,
     label: string,
     action: string,
-    path?: string,
+    icon?: 'remove' | 'rotate' | 'done',
   ) {
     const button = doc.createElement('button');
     button.type = 'button';
@@ -206,20 +207,7 @@ export function createDecorationOverlay(deps: {
     button.dataset.action = action;
     button.setAttribute('aria-label', label);
     button.title = label;
-    if (path) {
-      const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('fill', 'none');
-      svg.setAttribute('stroke', 'currentColor');
-      svg.setAttribute('stroke-width', '1.8');
-      svg.setAttribute('stroke-linecap', 'round');
-      svg.setAttribute('stroke-linejoin', 'round');
-      svg.setAttribute('aria-hidden', 'true');
-      const shape = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-      shape.setAttribute('d', path);
-      svg.append(shape);
-      button.append(svg);
-    }
+    if (icon) button.append(createDecorationIcon(doc, icon));
     node.append(button);
     return button;
   }
@@ -253,19 +241,16 @@ export function createDecorationOverlay(deps: {
       node.append(image);
       applyGeometry(node, placement);
       if (edit) {
-        control(node, 'remove', '스티커 삭제', 'remove', 'M6 6l12 12M18 6l-12 12').addEventListener(
+        control(node, 'remove', '스티커 삭제', 'remove', 'remove').addEventListener(
           'click',
           (event) => {
             if (event.isTrusted) void remove(placement);
           },
         );
-        control(node, 'rotate', '스티커 회전', 'rotate', 'M20 12a8 8 0 1 1-2.4-5.7L20 8M20 3v5h-5');
-        control(node, 'done', '편집 완료', 'done', 'M5 12l4.5 4.5L19 7').addEventListener(
-          'click',
-          (event) => {
-            if (event.isTrusted && editing()) void change({ type: 'decor:finish' });
-          },
-        );
+        control(node, 'rotate', '스티커 회전', 'rotate', 'rotate');
+        control(node, 'done', '편집 완료', 'done', 'done').addEventListener('click', (event) => {
+          if (event.isTrusted && editing()) void change({ type: 'decor:finish' });
+        });
         for (const corner of ['tl', 'tr', 'bl', 'br'])
           control(node, `resize ${corner}`, '스티커 크기 조절', 'resize');
         node.addEventListener('focusin', () => select(placement.id));

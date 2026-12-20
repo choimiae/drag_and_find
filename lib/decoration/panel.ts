@@ -1,9 +1,16 @@
 import type { DecorationState } from './state';
+import { createDecorationIcon } from './icons';
+import { createMojiImage } from '../stickerbook/view';
 
 export const DECORATION_PANEL_CSS = `
 .decor-panel { padding:12px; }
 .decor-panel[hidden] { display:none; }
-.decor-heading { display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:13px; }
+.decor-heading { display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:13px; }
+.decor-heading-actions { display:flex;align-items:center;gap:8px; }
+.decor-help-icon { display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;box-sizing:border-box;width:19px;height:19px;border:1px solid var(--dnf-accent-line);border-radius:50%;color:var(--dnf-tag-text);background:var(--dnf-surface); }
+.decor-help-icon[data-icon='attach'] { border-radius:5px; }
+.decor-help-icon svg { display:block;width:13px;height:13px; }
+.decor-help-note { margin:8px 0 0;padding-top:7px;border-top:1px solid var(--dnf-divider);color:var(--dnf-muted);font-size:11px; }
 .decor-muted { color:var(--dnf-muted);font-size:12px;line-height:1.5;font-weight:400; }
 .decor-settings,.decor-sites { border:1px solid var(--dnf-border);border-radius:10px;background:var(--dnf-surface);padding:10px 12px;margin-bottom:12px; }
 .decor-row { display:flex;align-items:center;justify-content:space-between;min-height:38px;gap:8px; }
@@ -66,7 +73,16 @@ export function createDecorationPanel(doc: Document, actions: DecorationPanelAct
   const root = doc.createElement('section');
   root.className = 'decor-panel';
   root.hidden = true;
-  root.innerHTML = `<div class="decor-heading"><strong>웹꾸 설정</strong><span class="decor-muted">전체 웹사이트</span></div>
+  root.innerHTML = `<div class="decor-heading"><strong>웹꾸 설정</strong><span class="decor-heading-actions"><span class="decor-muted">전체 웹사이트</span><button type="button" class="moji-info-button" aria-label="웹꾸 사용법" aria-expanded="false" aria-controls="moji-web-help" title="웹꾸 사용법">?</button></span></div>
+    <div class="moji-help" id="moji-web-help" hidden>
+      <div class="moji-help-greeting"><p class="moji-help-message"><strong>모지랑 웹페이지를 꾸며볼래?</strong><span>모은 모지를 어디든 붙여 보세요.</span></p></div>
+      <ol class="moji-help-steps" aria-label="웹꾸 사용법">
+        <li>스티커북에서 모지를 <strong>끌어 놓거나</strong> <span class="decor-help-icon" data-icon="attach" role="img" aria-label="웹꾸하기"></span> 버튼을 눌러 붙여요.</li>
+        <li>모지를 끌어 위치를 옮기고 모서리와 <span class="decor-help-icon" data-icon="rotate" role="img" aria-label="회전"></span> 버튼으로 크기와 회전을 조절해요.</li>
+        <li><span class="decor-help-icon" data-icon="done" role="img" aria-label="완료"></span>로 편집을 완료해요. <span class="decor-help-icon" data-icon="remove" role="img" aria-label="삭제"></span>로 삭제할 수 있어요.</li>
+      </ol>
+      <p class="decor-help-note">다시 꾸미려면 스티커 편집을 켜 주세요.</p>
+    </div>
     <div class="decor-settings">
       <div class="decor-row"><strong>스티커 표시</strong><button type="button" class="decor-switch" data-role="decor-visible" role="switch" aria-label="스티커 표시"><i></i><span></span></button></div>
       <div class="decor-row"><strong>스티커 편집</strong><button type="button" class="decor-switch" data-role="decor-edit" role="switch" aria-label="스티커 편집"><i></i><span></span></button></div>
@@ -77,6 +93,20 @@ export function createDecorationPanel(doc: Document, actions: DecorationPanelAct
     <p class="decor-muted">스티커북에서 모지를 웹페이지로 끌어 붙일 수 있어요.</p>
     <dialog class="decor-confirm"><h2>스티커를 모두 삭제할까요?</h2><p></p><form method="dialog" class="decor-confirm-actions"><button value="cancel" autofocus>취소</button><button class="decor-confirm-delete" value="delete">모두 삭제</button></form></dialog>`;
   const visible = root.querySelector<HTMLButtonElement>('[data-role="decor-visible"]')!;
+  const helpButton = root.querySelector<HTMLButtonElement>('.moji-info-button')!;
+  const help = root.querySelector<HTMLElement>('#moji-web-help')!;
+  help.querySelector('.moji-help-greeting')!.prepend(createMojiImage(doc, 8));
+  for (const icon of ['attach', 'rotate', 'done', 'remove'] as const) {
+    help.querySelector(`[data-icon="${icon}"]`)!.append(createDecorationIcon(doc, icon));
+  }
+  function setHelpOpen(on: boolean) {
+    help.hidden = !on;
+    helpButton.setAttribute('aria-expanded', String(on));
+  }
+  helpButton.addEventListener('click', () => setHelpOpen(help.hidden));
+  helpButton.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setHelpOpen(false);
+  });
   const edit = root.querySelector<HTMLButtonElement>('[data-role="decor-edit"]')!;
   const tip = root.querySelector<HTMLElement>('.decor-tip')!;
   const status = root.querySelector<HTMLElement>('.decor-status')!;

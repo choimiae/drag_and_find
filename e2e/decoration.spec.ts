@@ -231,6 +231,34 @@ test('획득한 모지를 배치하고 자동 편집과 전역 표시 및 사이
     .getByRole('button', { name: '웹꾸', exact: true })
     .evaluate((button: HTMLButtonElement) => button.click());
   await expect(panel.getByText('example.test', { exact: true })).toBeVisible();
+  const helpButton = panel.getByRole('button', { name: '웹꾸 사용법' });
+  const guide = panel.getByRole('list', { name: '웹꾸 사용법' });
+  await expect(helpButton).toHaveAttribute('aria-expanded', 'false');
+  await expect(guide).toBeHidden();
+  await helpButton.evaluate((button: HTMLButtonElement) => button.click());
+  await expect(helpButton).toHaveAttribute('aria-expanded', 'true');
+  await expect(guide.getByRole('listitem')).toHaveCount(3);
+  await expect(guide.getByRole('img', { name: '웹꾸하기' })).toBeVisible();
+  await expect(guide.getByRole('img', { name: '회전' })).toBeVisible();
+  await expect(guide.getByRole('img', { name: '완료' })).toBeVisible();
+  await expect(guide.getByRole('img', { name: '삭제' })).toBeVisible();
+  await panel.screenshot({
+    path: testInfo.outputPath('web-decoration-guide-light.png'),
+    fullPage: true,
+  });
+  await panel.setViewportSize({ width: 300, height: 680 });
+  await panel.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => panel.evaluate(() => document.documentElement.scrollWidth)).toBe(300);
+  await panel.screenshot({
+    path: testInfo.outputPath('web-decoration-guide-dark.png'),
+    fullPage: true,
+  });
+  await helpButton.press('Escape');
+  await expect(helpButton).toHaveAttribute('aria-expanded', 'false');
+  await expect(guide).toBeHidden();
+  await panel.setViewportSize({ width: 378, height: 680 });
+  await panel.emulateMedia({ colorScheme: 'light' });
+  await page.bringToFront();
   await panel.screenshot({ path: testInfo.outputPath('web-decoration-light.png') });
   const visible = panel.getByRole('switch', { name: '스티커 표시' });
   await visible.evaluate((button: HTMLButtonElement) => button.click());
